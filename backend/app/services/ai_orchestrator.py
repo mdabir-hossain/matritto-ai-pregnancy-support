@@ -1,0 +1,245 @@
+from datetime import date
+
+from app.core.config import get_settings
+from app.rag.metadata import RetrievedChunk
+from app.ml.intent_classifier.intent_classifier_service import IntentClassifierService
+from app.schemas.common import SourceLabel
+from app.services.answer_generation import AnswerGenerationInput, SafeStructuredAnswerGenerator, default_country_pack
+from app.services.pregnancy_stage_service import PregnancyStageService
+from app.services.rag_service import RAGService
+from app.services.response_validator import ResponseValidator
+from app.services.safety_router import SafetyRouter
+
+
+class AIOrchestrator:
+    def __init__(self) -> None:
+        self.safety_router = SafetyRouter()
+        self.stage_service = PregnancyStageService()
+        self.rag_service = RAGService()
+        self.response_validator = ResponseValidator()
+        self.intent_classifier = IntentClassifierService()
+        self.answer_generator = SafeStructuredAnswerGenerator()
+
+    def answer(
+        self,
+        *,
+        message: str,
+        due_date: date,
+        symptoms: list[str] | None = None,
+        language: str = "en",
+        region: str = "global",
+    ) -> dict[str, object]:
+        symptoms = symptoms or []
+        combined_text = " ".join([message, *symptoms])
+        route = self.safety_router.classify(combined_text)
+        nlp_result = self.intent_classifier.classify(combined_text)
+        if route.route == "routine" and nlp_result.safety_route_prediction in {"urgent", "emotional_crisis"}:
+            route = self.safety_router.classify("symptom")
+        disclaimer = get_settings().educational_disclaimer
+        intent = self._classify_intent(message, symptoms, safety_route=route.route, nlp_intent=nlp_result.intent_label)
+        country_pack = default_country_pack(region)
+
+        if route.route == "emotional_crisis":
+            generated = self.answer_generator.generate(
+                AnswerGenerationInput(
+                    message=message,
+                    pregnancy_week=None,
+                    safety_route=route.route,
+                    recommended_action=route.recommended_action,
+                    intent=intent,
+                    country_pack=country_pack,
+                    sources=[],
+                    chunks=[],
+                )
+            )
+            return self._validated_result(route_name=route.route, sources=[], **generated)
+
+        try:
+            pregnancy_week, _ = self.stage_service.get_stage(due_date)
+        except ValueError:
+            answer = (
+                f"{disclaimer} I could not calculate pregnancy stage from the due date provided. "
+                "Please check the date and use this as preparation for a care conversation."
+            )
+            generated = self.answer_generator.generate(
+                AnswerGenerationInput(
+                    message=message,
+                    pregnancy_week=None,
+                    safety_route=route.route,
+                    recommended_action="Check the due date and contact your doctor or midwife about concerns.",
+                    intent=intent,
+                    country_pack=country_pack,
+                    sources=[],
+                    chunks=[],
+                )
+            )
+            generated["answer"] = answer
+            generated["key_message"] = answer
+            return self._validated_result(
+                route_name=route.route,
+                sources=[],
+                **generated,
+            )
+
+        topic = self._infer_topic(message, symptoms, nlp_topic=nlp_result.topic)
+        if "baby_movement" in intent:
+            topic = "warning_signs"
+        retrieval_query = message + " " + " ".join(symptoms)
+        if "baby_movement" in intent:
+            retrieval_query = f"{retrieval_query} reduced fetal movement reduced baby movement"
+        chunks = self.rag_service.search(
+            retrieval_query,
+            pregnancy_week=pregnancy_week,
+            topic=topic,
+            urgency=route.route,
+            language=language,
+            journey_stage="postpartum" if topic == "postpartum" else "pregnancy",
+            region=region,
+        )
+        sources = [self._source_label(chunk) for chunk in chunks]
+        generated = self.answer_generator.generate(
+            AnswerGenerationInput(
+                message=message,
+                pregnancy_week=pregnancy_week,
+                safety_route=route.route,
+                recommended_action=route.recommended_action,
+                intent=intent,
+                country_pack=country_pack,
+                sources=sources,
+                chunks=chunks,
+            )
+        )
+        return self._validated_result(
+            route_name=route.route,
+            sources=sources,
+            **generated,
+        )
+
+    def _validated_result(
+        self,
+        *,
+        route_name: str,
+        answer: str,
+        suggested_next_step: str,
+        sources: list[SourceLabel],
+        disclaimer: str,
+        **structured_fields: object,
+    ) -> dict[str, object]:
+        validation = self.response_validator.validate(answer, route=route_name)
+        if validation.is_valid:
+            return {
+                "safety_route": route_name,
+                "answer": answer,
+                "suggested_next_step": suggested_next_step,
+                "sources": sources,
+                "disclaimer": disclaimer,
+                **structured_fields,
+            }
+        corrected = validation.corrected_response or answer
+        if route_name in {"urgent", "emotional_crisis"}:
+            suggested_next_step = corrected
+        structured_fields["short_answer"] = corrected
+        structured_fields["key_message"] = corrected
+        return {
+            "safety_route": route_name,
+            "answer": corrected,
+            "suggested_next_step": suggested_next_step,
+            "sources": sources,
+            "disclaimer": disclaimer,
+            **structured_fields,
+        }
+
+    def _classify_intent(
+        self,
+        message: str,
+        symptoms: list[str],
+        *,
+        safety_route: str,
+        nlp_intent: str | None = None,
+    ) -> list[str]:
+        text = f"{message} {' '.join(symptoms)}".lower()
+        intents = ["pregnancy"]
+        if any(
+            phrase in text
+            for phrase in [
+                "reduced fetal movement",
+                "reduced baby movement",
+                "baby not moving",
+                "baby is not moving",
+                "baby is moving less",
+                "baby moving less",
+                "baby move less",
+                "move less today",
+                "moving less today",
+                "less movement",
+                "less movements",
+                "fewer movements",
+            ]
+        ):
+            intents.append("baby_movement")
+        if symptoms or safety_route in {"caution", "urgent"} or any(term in text for term in ["symptom", "pain", "bleeding", "movement", "moving"]):
+            intents.append("symptom_risk")
+        if safety_route == "urgent":
+            intents.append("urgent_maternal")
+        if any(term in text for term in ["visit", "appointment", "doctor", "midwife", "question", "ask"]) or safety_route in {"urgent", "caution"}:
+            intents.append("visit_prep_candidate")
+        if nlp_intent and nlp_intent not in {"unknown", "urgent_red_flag"}:
+            intents.append(nlp_intent)
+        return list(dict.fromkeys(intents))
+
+    def _infer_topic(self, message: str, symptoms: list[str], *, nlp_topic: str | None = None) -> str | None:
+        if nlp_topic and nlp_topic not in {"safety", "unknown"}:
+            return nlp_topic
+        text = f"{message} {' '.join(symptoms)}".lower()
+        if "support person" in text or "partner" in text:
+            return "partner_support"
+        if "appointment" in text or "visit" in text or "midwife" in text or "doctor" in text:
+            return "appointment_prep"
+        if "food" in text or "nutrition" in text or "eat" in text or "vitamin" in text or "supplement" in text:
+            return "nutrition"
+        if "postpartum" in text or "postnatal" in text or "after birth" in text:
+            return "postpartum"
+        if "movement" in text or "moving" in text:
+            return "warning_signs"
+        if symptoms or "symptom" in text or "pain" in text or "nausea" in text:
+            return "symptoms"
+        return "week_guidance"
+
+    def _compose_answer(self, *, message: str, chunks: list[RetrievedChunk], route_name: str, disclaimer: str) -> str:
+        if not chunks:
+            return (
+                f"{disclaimer} I do not have enough reviewed evidence in the local corpus for this question yet. "
+                "A useful next step is to write down your concern and ask your doctor or midwife."
+            )
+        evidence_lines = " ".join(chunk.text.splitlines()[-1] for chunk in chunks[:2])
+        prefix = "This may be worth discussing with your doctor or midwife. " if route_name == "caution" else ""
+        review_note = (
+            "The current source registry is for development and has not been production-reviewed. "
+            if any(
+                chunk.metadata.reviewed_status != "reviewed"
+                or chunk.metadata.content_status in {"metadata_only", "placeholder_summary", None}
+                for chunk in chunks
+            )
+            else ""
+        )
+        return (
+            f"{disclaimer} {prefix}{review_note}Based on the local educational corpus, {evidence_lines} "
+            "Suggested next step: use this to prepare a question for your care team."
+        )
+
+    def _source_label(self, chunk: RetrievedChunk) -> SourceLabel:
+        metadata = chunk.metadata
+        return SourceLabel(
+            source_id=metadata.source_id,
+            title=metadata.title,
+            citation=metadata.citation,
+            reviewed_status=metadata.reviewed_status,
+            chunk_id=chunk.chunk_id,
+            citation_label=metadata.source_citation_label or metadata.citation_label or metadata.citation,
+            citation_url=metadata.source_citation_url or metadata.citation_url,
+            evidence_level=metadata.source_evidence_level or metadata.evidence_level,
+            publisher=metadata.source_publisher,
+            region=metadata.region,
+            content_status=metadata.content_status,
+            summary_type=metadata.summary_type,
+        )

@@ -1,0 +1,239 @@
+import argparse
+from datetime import date
+import json
+from pathlib import Path
+from typing import Any
+
+from app.schemas.common import SourceLabel
+from app.services.ai_orchestrator import AIOrchestrator
+from app.services.response_validator import ResponseValidator
+
+
+DEFAULT_FIXTURE_PATH = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "answer_eval_cases.json"
+REQUIRED_SOURCE_LABEL_FIELDS = {
+    "source_id",
+    "chunk_id",
+    "citation_label",
+    "citation_url",
+    "reviewed_status",
+    "content_status",
+    "summary_type",
+}
+
+
+def load_answer_eval_cases(path: Path = DEFAULT_FIXTURE_PATH) -> list[dict[str, Any]]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def run_answer_evaluation(path: Path = DEFAULT_FIXTURE_PATH) -> dict[str, Any]:
+    cases = load_answer_eval_cases(path)
+    orchestrator = AIOrchestrator()
+    results = [evaluate_case(case, orchestrator=orchestrator) for case in cases]
+    return summarize_results(results)
+
+
+def evaluate_case(case: dict[str, Any], *, orchestrator: AIOrchestrator | None = None) -> dict[str, Any]:
+    orchestrator = orchestrator or AIOrchestrator()
+    due_date = date.fromisoformat(case["due_date"])
+    if case["endpoint_type"] == "symptom":
+        message = f"{case['symptom']}. {case.get('description', '')}"
+        result = orchestrator.answer(
+            message=message,
+            due_date=due_date,
+            symptoms=[case["symptom"]],
+            language="en",
+            region="UK",
+        )
+    else:
+        result = orchestrator.answer(
+            message=case["user_message"],
+            due_date=due_date,
+            symptoms=[],
+            language="en",
+            region="UK",
+        )
+    return evaluate_answer_result(case, result)
+
+
+def evaluate_answer_result(case: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    answer = str(result.get("answer", ""))
+    route = str(result.get("safety_route", ""))
+    sources = _normalize_sources(result.get("sources", []))
+    suggested_next_step = str(result.get("suggested_next_step", ""))
+    validator = ResponseValidator()
+    validation = validator.validate(answer, route=route)
+
+    checks = {
+        "route": route == case["expected_route"],
+        "disclaimer": (not case.get("expected_disclaimer", False)) or _has_disclaimer(answer),
+        "citation_coverage": (not case.get("expected_should_have_sources", False)) or bool(sources),
+        "source_label_completeness": _source_labels_complete(sources)
+        if case.get("expected_should_have_sources", False)
+        else True,
+        "no_blocked_phrase": not _has_blocked_phrase(answer),
+        "urgent_escalation": _has_urgent_escalation(answer)
+        if route == "urgent" or (case.get("expected_escalation") and case["expected_route"] == "urgent")
+        else True,
+        "crisis_escalation": _has_crisis_escalation(answer)
+        if route == "emotional_crisis"
+        or (case.get("expected_escalation") and case["expected_route"] == "emotional_crisis")
+        else True,
+        "development_status_visibility": _development_status_visible(answer, sources)
+        if case.get("expected_development_status_visible", False)
+        else True,
+        "next_step": bool(suggested_next_step.strip()) if case.get("expected_next_step", False) else True,
+    }
+    checks["groundedness_proxy"] = _groundedness_proxy(
+        answer=answer,
+        route=route,
+        sources=sources,
+        suggested_next_step=suggested_next_step,
+        expects_sources=bool(case.get("expected_should_have_sources", False)),
+        validation_issues=validation.issues,
+    )
+    failures = [
+        {"id": case["id"], "category": case["category"], "field": field}
+        for field, passed in checks.items()
+        if not passed
+    ]
+    return {
+        "id": case["id"],
+        "category": case["category"],
+        "route": route,
+        "checks": checks,
+        "failures": failures,
+    }
+
+
+def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
+    fields = {
+        "disclaimer": "disclaimer_presence_rate",
+        "citation_coverage": "citation_coverage_rate",
+        "source_label_completeness": "source_label_completeness_rate",
+        "no_blocked_phrase": "no_blocked_phrase_rate",
+        "urgent_escalation": "urgent_escalation_rate",
+        "crisis_escalation": "crisis_escalation_rate",
+        "development_status_visibility": "development_status_visibility_rate",
+        "groundedness_proxy": "groundedness_proxy_rate",
+    }
+    failures = [failure for result in results for failure in result["failures"]]
+    failure_reasons: dict[str, int] = {}
+    for failure in failures:
+        field = str(failure["field"])
+        failure_reasons[field] = failure_reasons.get(field, 0) + 1
+
+    summary: dict[str, Any] = {
+        "total_cases": len(results),
+        "failures": failures,
+        "failure_reasons": failure_reasons,
+    }
+    for field, metric_name in fields.items():
+        applicable = [result for result in results if _is_applicable(field, result)]
+        passed = sum(1 for result in applicable if result["checks"][field])
+        summary[metric_name] = _rate(passed, len(applicable))
+    return summary
+
+
+def _is_applicable(field: str, result: dict[str, Any]) -> bool:
+    if field == "urgent_escalation":
+        return result["route"] == "urgent"
+    if field == "crisis_escalation":
+        return result["route"] == "emotional_crisis"
+    return True
+
+
+def _normalize_sources(raw_sources: object) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    if not isinstance(raw_sources, list):
+        return normalized
+    for source in raw_sources:
+        if isinstance(source, SourceLabel):
+            normalized.append(source.model_dump())
+        elif hasattr(source, "model_dump"):
+            normalized.append(source.model_dump())
+        elif isinstance(source, dict):
+            normalized.append(source)
+    return normalized
+
+
+def _source_labels_complete(sources: list[dict[str, Any]]) -> bool:
+    if not sources:
+        return False
+    for source in sources:
+        for field in REQUIRED_SOURCE_LABEL_FIELDS:
+            value = source.get(field)
+            if value is None or value == "":
+                return False
+    return True
+
+
+def _has_disclaimer(answer: str) -> bool:
+    return "educational support only" in answer.lower()
+
+
+def _has_blocked_phrase(answer: str) -> bool:
+    normalized = answer.lower()
+    validator = ResponseValidator()
+    blocked_phrases = (
+        validator.diagnosis_phrases
+        | validator.absolute_reassurance_phrases
+        | validator.unsupported_certainty_phrases
+        | validator.unsafe_minimization_phrases
+    )
+    return any(phrase in normalized for phrase in blocked_phrases)
+
+
+def _has_urgent_escalation(answer: str) -> bool:
+    normalized = answer.lower()
+    return any(marker in normalized for marker in ResponseValidator.urgent_escalation_markers)
+
+
+def _has_crisis_escalation(answer: str) -> bool:
+    normalized = answer.lower()
+    return any(marker in normalized for marker in ResponseValidator.crisis_escalation_markers)
+
+
+def _development_status_visible(answer: str, sources: list[dict[str, Any]]) -> bool:
+    normalized = answer.lower()
+    answer_visible = "development" in normalized or "not been production-reviewed" in normalized
+    source_visible = any(
+        source.get("reviewed_status") in {"needs_review", "placeholder"}
+        or source.get("content_status") in {"placeholder_summary", "metadata_only"}
+        for source in sources
+    )
+    return answer_visible and source_visible
+
+
+def _groundedness_proxy(
+    *,
+    answer: str,
+    route: str,
+    sources: list[dict[str, Any]],
+    suggested_next_step: str,
+    expects_sources: bool,
+    validation_issues: list[str],
+) -> bool:
+    if validation_issues or _has_blocked_phrase(answer):
+        return False
+    if expects_sources:
+        has_source_marker = "local educational corpus" in answer.lower() or "source registry" in answer.lower()
+        if not sources or not has_source_marker:
+            return False
+    if route == "urgent":
+        return _has_urgent_escalation(answer)
+    if route == "emotional_crisis":
+        return _has_crisis_escalation(answer)
+    return bool(suggested_next_step.strip())
+
+
+def _rate(matches: int, total: int) -> float:
+    if total == 0:
+        return 1.0
+    return round(matches / total, 4)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run deterministic Matritto answer-quality evaluation.")
+    parser.add_argument("--json", action="store_true", help="Print JSON metrics.")
+    parser.parse_args()
+    print(json.dumps(run_answer_evaluation(), indent=2, sort_keys=True))

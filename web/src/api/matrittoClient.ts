@@ -1,0 +1,270 @@
+export type SourceLabel = {
+  source_id: string;
+  title: string;
+  citation: string;
+  reviewed_status: string;
+  chunk_id?: string | null;
+  citation_label?: string | null;
+  citation_url?: string | null;
+  evidence_level?: string | null;
+  publisher?: string | null;
+  region?: string | null;
+  content_status?: string | null;
+  summary_type?: string | null;
+};
+
+export type PregnancyContext = {
+  user_id: string;
+  due_date: string;
+  language: string;
+  region: string;
+};
+
+export type OnboardingRequest = PregnancyContext & {
+  display_name?: string;
+};
+
+export type OnboardingResponse = {
+  user_id: string;
+  pregnancy_week: number;
+  trimester: number;
+  message: string;
+};
+
+export type DailyBriefRequest = PregnancyContext & {
+  symptoms: string[];
+  mood: string;
+  energy_level: number;
+  sleep_quality: number;
+};
+
+export type DailyBriefResponse = {
+  brief: {
+    stage_summary: string;
+    next_step: string;
+    suggested_question: string;
+    disclaimer: string;
+  };
+};
+
+export type ChatRequest = PregnancyContext & {
+  message: string;
+  symptoms?: string[];
+  mood?: string | null;
+};
+
+export type StructuredAnswerSections = {
+  what_this_may_mean: string[];
+  what_to_do_now: string[];
+  when_to_get_help: string[];
+  questions_for_doctor: string[];
+  self_care_if_safe: string[];
+};
+
+export type ChatResponse = {
+  safety_route: 'routine' | 'caution' | 'urgent' | 'emotional_crisis';
+  answer: string;
+  suggested_next_step: string;
+  sources: SourceLabel[];
+  disclaimer: string;
+  answer_id: string;
+  user_stage: string;
+  country: string;
+  intent: string[];
+  risk_level: 'green' | 'yellow' | 'orange' | 'red';
+  title: string;
+  short_answer: string;
+  key_message: string;
+  sections: StructuredAnswerSections;
+  suggested_actions: {
+    save_to_timeline: boolean;
+    add_to_visit_prep: boolean;
+    explain_simply: boolean;
+    view_sources: boolean;
+  };
+  safety_note: string;
+  memory_suggestion?: string | null;
+  created_at: string;
+};
+
+export type ExplainSimplyResponse = ChatResponse & {
+  simple_explanation: string;
+};
+
+export type SymptomExplainRequest = PregnancyContext & {
+  symptom: string;
+  description: string;
+};
+
+export type SymptomExplainResponse = ChatResponse & {
+  symptom: string;
+};
+
+export type VisitPrepRequest = PregnancyContext & {
+  visit_type: string;
+  symptoms: string[];
+  concerns: string[];
+  questions?: string[];
+  pregnancy_week?: number | null;
+  risk_level?: string | null;
+  source_answer_id?: string | null;
+  what_mother_noticed?: string | null;
+  include_timeline?: boolean;
+  timeline_stage?: string | null;
+};
+
+export type VisitPrepResponse = PregnancyContext & {
+  visit_type: string;
+  what_to_mention: string[];
+  questions_to_ask: string[];
+  preparation_reminders: string[];
+  visit_summary: Record<string, string>;
+  generated_at: string;
+  disclaimer: string;
+};
+
+export type TimelineItemRequest = {
+  user_id: string;
+  stage: string;
+  pregnancy_week?: number | null;
+  baby_age?: string | null;
+  country: string;
+  concern: string;
+  risk_level: 'green' | 'yellow' | 'orange' | 'red';
+  generated_summary: string;
+  source_answer_id: string;
+};
+
+export type TimelineItemResponse = TimelineItemRequest & {
+  id: number;
+  created_at: string;
+};
+
+export type TimelineItemUpdateRequest = {
+  user_id: string;
+  stage?: string;
+  pregnancy_week?: number | null;
+  baby_age?: string | null;
+  country?: string;
+  concern?: string;
+  generated_summary?: string;
+};
+
+export type TimelineItemsResponse = {
+  items: TimelineItemResponse[];
+};
+
+export type TimelineDeleteResponse = {
+  deleted: boolean;
+  id: number;
+};
+
+const API_BASE_URL = import.meta.env.VITE_MATRITTO_API_BASE_URL ?? 'http://localhost:8000';
+
+export async function healthCheck(): Promise<{ status: string; service: string }> {
+  return request('/health', { method: 'GET' });
+}
+
+export async function submitOnboarding(payload: OnboardingRequest): Promise<OnboardingResponse> {
+  return request('/onboarding/profile', jsonOptions(payload));
+}
+
+export async function getDailyBrief(payload: DailyBriefRequest): Promise<DailyBriefResponse> {
+  return request('/daily-brief', jsonOptions(payload));
+}
+
+export async function askMatritto(payload: ChatRequest): Promise<ChatResponse> {
+  return request('/chat/ask', jsonOptions(payload));
+}
+
+export async function explainSimply(payload: ChatRequest): Promise<ExplainSimplyResponse> {
+  return request('/chat/explain-simply', jsonOptions(payload));
+}
+
+export async function explainSymptom(payload: SymptomExplainRequest): Promise<SymptomExplainResponse> {
+  return request('/symptoms/explain', jsonOptions(payload));
+}
+
+export async function prepareVisit(payload: VisitPrepRequest): Promise<VisitPrepResponse> {
+  return request('/visit-prep', jsonOptions(payload));
+}
+
+export async function saveTimelineItem(payload: TimelineItemRequest): Promise<TimelineItemResponse> {
+  return request('/timeline/items', jsonOptions(payload));
+}
+
+export async function listTimelineItems(userId: string, stage?: string): Promise<TimelineItemsResponse> {
+  const params = new URLSearchParams({ user_id: userId });
+  if (stage) {
+    params.set('stage', stage);
+  }
+  return request(`/timeline/items?${params.toString()}`, { method: 'GET' });
+}
+
+export async function updateTimelineItem(itemId: number, payload: TimelineItemUpdateRequest): Promise<TimelineItemResponse> {
+  return request(`/timeline/items/${itemId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteTimelineItem(itemId: number, userId: string): Promise<TimelineDeleteResponse> {
+  const params = new URLSearchParams({ user_id: userId });
+  return request(`/timeline/items/${itemId}?${params.toString()}`, { method: 'DELETE' });
+}
+
+function jsonOptions(payload: unknown): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  };
+}
+
+async function request<T>(path: string, options: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, options);
+  } catch {
+    throw new Error('The local backend is not reachable. Start FastAPI on port 8000, then try again.');
+  }
+
+  if (!response.ok) {
+    const detail = await safeDetail(response);
+    throw new Error(safeErrorMessage(detail));
+  }
+
+  return response.json() as Promise<T>;
+}
+
+async function safeDetail(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { detail?: unknown };
+    if (typeof body.detail === 'string') {
+      return body.detail;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function safeErrorMessage(detail: string | null): string {
+  if (!detail) {
+    return 'The request could not be completed. Check the demo fields and try again.';
+  }
+
+  const lowered = detail.toLowerCase();
+  if (
+    lowered.includes('traceback') ||
+    lowered.includes('stack') ||
+    lowered.includes('exception') ||
+    lowered.includes('file "') ||
+    detail.length > 180
+  ) {
+    return 'The backend returned an error. Check that the local API is running and try again.';
+  }
+
+  return detail;
+}

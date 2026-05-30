@@ -1,0 +1,155 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import App from '../App';
+import { AskMatrittoPanel } from '../components/AskMatrittoPanel';
+import { SourceLabels } from '../components/SourceLabels';
+import { TimelinePanel } from '../components/TimelinePanel';
+import { VisitPrepPanel } from '../components/VisitPrepPanel';
+
+const demoContext = {
+  user_id: 'demo-user',
+  due_date: '2026-08-21',
+  language: 'en',
+  region: 'UK'
+};
+
+describe('Matritto web prototype', () => {
+  it('renders core product sections and safety notice', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve(
+              url.includes('/timeline/items')
+                ? { items: [] }
+                : { status: 'ok', service: 'matritto-backend' }
+            )
+        });
+      }
+      )
+    );
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: 'Matritto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Demo mode' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Onboarding' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ask Matritto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
+    expect(screen.getByText(/Educational support only/)).toBeInTheDocument();
+    expect(await screen.findByText(/matritto-backend: ok/)).toBeInTheDocument();
+  });
+
+  it('renders source metadata without raw chunk text', () => {
+    render(
+      <SourceLabels
+        sources={[
+          {
+            source_id: 'seed-appointment-prep',
+            chunk_id: 'appointment_prep_questions_001',
+            title: 'Questions to bring to a visit',
+            citation: 'NHS antenatal care',
+            citation_label: 'NHS, Antenatal care and appointments',
+            publisher: 'NHS',
+            evidence_level: 'public_health',
+            region: 'UK',
+            reviewed_status: 'needs_review',
+            content_status: 'placeholder_summary',
+            summary_type: 'development_paraphrase'
+          }
+        ]}
+      />
+    );
+
+    expect(screen.getByText('NHS, Antenatal care and appointments')).toBeInTheDocument();
+    expect(screen.getByText('NHS | UK | review: needs_review | content: placeholder_summary')).toBeInTheDocument();
+    expect(screen.getByText('Development summary - requires review before production use.')).toBeInTheDocument();
+    expect(screen.getByText('Reviewed status')).toBeInTheDocument();
+    expect(screen.getByText('Content status')).toBeInTheDocument();
+    expect(screen.getByText('Summary type')).toBeInTheDocument();
+    expect(screen.queryByText(/raw chunk text from source/i)).not.toBeInTheDocument();
+  });
+
+  it('exposes accessible labels and button names for the demo flow', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve(
+              url.includes('/timeline/items')
+                ? { items: [] }
+                : { status: 'ok', service: 'matritto-backend' }
+            )
+        });
+      })
+    );
+
+    render(
+      <>
+        <AskMatrittoPanel context={demoContext} onTimelineSaved={vi.fn()} onVisitPrepAdded={vi.fn()} />
+        <VisitPrepPanel context={demoContext} />
+      </>
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAccessibleDescription(/what changed/i);
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Visit type' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /include saved timeline concerns/i })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Prepare visit' })).toBeInTheDocument();
+  });
+
+  it('renders keyboard-friendly Timeline edit and delete controls', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/timeline/items') && (!init || init.method === 'GET')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                items: [
+                  {
+                    id: 7,
+                    user_id: 'demo-user',
+                    stage: 'pregnancy',
+                    pregnancy_week: 28,
+                    baby_age: null,
+                    country: 'UK',
+                    concern: 'My baby is moving less today',
+                    risk_level: 'red',
+                    generated_summary: 'Contact maternity care now.',
+                    source_answer_id: 'ans_demo',
+                    created_at: '2026-05-29T07:00:00'
+                  }
+                ]
+              })
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ deleted: true, id: 7 }) });
+      })
+    );
+
+    render(<TimelinePanel context={demoContext} refreshKey={0} />);
+
+    expect(await screen.findByRole('button', { name: /edit saved concern 7/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /edit saved concern 7/i }));
+    expect(screen.getByRole('form', { name: /edit saved concern 7/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /concern text/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /delete saved concern 7/i }));
+    expect(screen.getByRole('group', { name: /confirm delete saved concern 7/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yes, delete' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await waitFor(() => expect(screen.getByText('Timeline item deleted.')).toBeInTheDocument());
+  });
+});
