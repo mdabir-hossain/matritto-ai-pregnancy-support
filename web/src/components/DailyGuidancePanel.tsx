@@ -45,7 +45,7 @@ export function DailyGuidancePanel({ context, profileReady }: DailyGuidancePanel
       <div className="panel-heading">
         <p className="step-label">Step 2</p>
         <h2 id="daily-title">Daily Guidance</h2>
-        <p>Turn a short daily check-in into an educational brief and one practical next action.</p>
+        <p>Turn a short fictional check-in into an educational brief and one practical next step.</p>
       </div>
       <form onSubmit={handleSubmit}>
         <label>
@@ -91,7 +91,7 @@ export function DailyGuidancePanel({ context, profileReady }: DailyGuidancePanel
           <p><strong>Next step:</strong> {result.brief.next_step}</p>
           <p><strong>Suggested question:</strong> {result.brief.suggested_question}</p>
           <p className="muted">{result.brief.disclaimer}</p>
-          <p className="next-step">Next: ask Matritto the suggested question to see source-governed guidance.</p>
+          <p className="next-step">Next: ask the anchor question to see urgent routing, source labels, and validation.</p>
         </ResultBlock>
       ) : null}
     </section>

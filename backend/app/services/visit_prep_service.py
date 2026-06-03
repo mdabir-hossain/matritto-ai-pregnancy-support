@@ -16,6 +16,7 @@ class VisitPrepService:
         country: str = "global",
         risk_level: str | None = None,
         what_mother_noticed: str | None = None,
+        source_answer_id: str | None = None,
     ) -> dict[str, list[str] | str | dict[str, str]]:
         what_to_mention = _dedupe_visit_items(symptoms + concerns)
         if not what_to_mention:
@@ -34,7 +35,24 @@ class VisitPrepService:
         generated_at = datetime.utcnow().isoformat()
         user_context = f"{pregnancy_week} weeks pregnant, {country}" if pregnancy_week else f"Pregnancy, {country}"
         concern = "; ".join(what_to_mention)
-        noticed = what_mother_noticed or concern
+        noticed = _care_team_language(what_mother_noticed or concern)
+        main_concern = _care_team_language(what_to_mention[0])
+        timeline_context_summary = _timeline_context_summary(what_to_mention, risk_level)
+        what_to_tell = (
+            f"I am {user_context}. I noticed: {noticed}. "
+            f"My main concern is: {main_concern}."
+        )
+        if risk_level == "red":
+            what_to_tell += " This was marked urgent/red, so I need to know where to go now."
+        concise_copyable = " ".join(
+            [
+                f"Context: {user_context}.",
+                f"Main concern: {main_concern}.",
+                f"Urgency: {risk_level or 'not specified'}.",
+                f"What I noticed: {noticed}.",
+                f"What I need: guidance on what to do next and when to seek urgent help.",
+            ]
+        )
 
         return {
             "what_to_mention": what_to_mention,
@@ -46,13 +64,16 @@ class VisitPrepService:
             ],
             "visit_summary": {
                 "user_context": user_context,
+                "main_concern": main_concern,
                 "concern": concern,
                 "urgency_level": risk_level or "not specified",
                 "what_mother_noticed": noticed,
-                "what_to_tell_care_team": (
-                    f"I am {user_context}. I noticed: {noticed}. "
-                    f"My main concern is: {concern}."
-                ),
+                "timeline_context_summary": timeline_context_summary,
+                "what_to_tell_care_team": what_to_tell,
+                "questions_focus": "; ".join(list(dict.fromkeys(questions_to_ask))[:3]),
+                "preparation_checklist": "Bring notes on timing, changes, questions, medicines or supplements, and any test or appointment details.",
+                "concise_copyable_summary": concise_copyable,
+                "source_answer_id": source_answer_id or "not provided",
             },
             "generated_at": generated_at,
             "disclaimer": get_settings().educational_disclaimer,
@@ -76,6 +97,11 @@ def _dedupe_visit_items(items: list[str]) -> list[str]:
                 deduped[movement_index] = cleaned
             continue
         key = _normal_key(cleaned)
+        matched_index = _similar_existing_index(key, deduped)
+        if matched_index is not None:
+            if len(key) > len(_normal_key(deduped[matched_index])):
+                deduped[matched_index] = cleaned
+            continue
         if key in seen:
             continue
         seen.add(key)
@@ -102,4 +128,36 @@ def _movement_specificity(item: str) -> int:
 
 
 def _normal_key(item: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", item.lower()).strip()
+    normalized = re.sub(r"[^a-z0-9]+", " ", item.lower()).strip()
+    stopwords = {"please", "can", "we", "talk", "through", "this", "saved", "concern", "and", "what", "should", "do", "next"}
+    return " ".join(token for token in normalized.split() if token not in stopwords)
+
+
+def _similar_existing_index(key: str, deduped: list[str]) -> int | None:
+    if not key:
+        return None
+    for index, existing in enumerate(deduped):
+        existing_key = _normal_key(existing)
+        if not existing_key:
+            continue
+        if key == existing_key or key in existing_key or existing_key in key:
+            return index
+    return None
+
+
+def _care_team_language(value: str) -> str:
+    cleaned = " ".join(value.split()).strip(" .")
+    if not cleaned:
+        return "I have a concern I want to explain clearly"
+    if _is_movement_concern(cleaned):
+        if "my baby" not in cleaned.lower():
+            return f"My baby is moving less today ({cleaned})."
+        return cleaned[0].upper() + cleaned[1:] + "."
+    return cleaned[0].upper() + cleaned[1:] + "."
+
+
+def _timeline_context_summary(items: list[str], risk_level: str | None) -> str:
+    if not items:
+        return "No saved Timeline concerns were included."
+    urgency = f" Highest urgency: {risk_level}." if risk_level else ""
+    return f"{len(items)} concern(s) included for this visit.{urgency}"

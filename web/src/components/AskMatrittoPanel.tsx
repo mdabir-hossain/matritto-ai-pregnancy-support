@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import type { ChatResponse, PregnancyContext } from '../api/matrittoClient';
+import type { ChatResponse, PregnancyContext, VisitPrepResponse } from '../api/matrittoClient';
 import { askMatritto, explainSimply, prepareVisit, saveTimelineItem } from '../api/matrittoClient';
+import { ANCHOR_DEMO_QUESTION } from '../demoDefaults';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingState } from './LoadingState';
 import { ResultBlock } from './ResultBlock';
@@ -10,12 +11,13 @@ import { StatusBadge } from './StatusBadge';
 
 type AskMatrittoPanelProps = {
   context: PregnancyContext;
+  onAnswerReady: (answer: ChatResponse, question: string) => void;
   onTimelineSaved: () => void;
-  onVisitPrepAdded: () => void;
+  onVisitPrepAdded: (visitPrepResult?: VisitPrepResponse) => void;
 };
 
-export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }: AskMatrittoPanelProps) {
-  const [message, setMessage] = useState('My baby is moving less today. What should I do?');
+export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVisitPrepAdded }: AskMatrittoPanelProps) {
+  const [message, setMessage] = useState(ANCHOR_DEMO_QUESTION);
   const [result, setResult] = useState<ChatResponse | null>(null);
   const [simpleExplanation, setSimpleExplanation] = useState('');
   const [error, setError] = useState('');
@@ -29,7 +31,9 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
     setError('');
     setActionMessage('');
     try {
-      setResult(await askMatritto({ ...context, message }));
+      const response = await askMatritto({ ...context, message });
+      setResult(response);
+      onAnswerReady(response, message);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not answer the question.');
     } finally {
@@ -72,19 +76,19 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
     setError('');
     setActionMessage('');
     try {
-      await prepareVisit({
+      const visitPrepResult = await prepareVisit({
         ...context,
-        visit_type: 'urgent maternity guidance',
-        symptoms: ['reduced baby movement'],
-        concerns: [message],
-        questions: result.sections.questions_for_doctor,
+        visit_type: result.safety_route === 'urgent' ? 'urgent maternity guidance' : 'care-team conversation',
+        symptoms: result.intent.includes('baby_movement') ? ['reduced baby movement'] : [],
+        concerns: [message, result.short_answer].filter(Boolean),
+        questions: result.questions_to_ask.length ? result.questions_to_ask : result.sections.questions_for_doctor,
         pregnancy_week: parsePregnancyWeek(result.user_stage),
         risk_level: result.risk_level,
         source_answer_id: result.answer_id,
-        what_mother_noticed: message
+        what_mother_noticed: result.what_to_tell_care_team.length ? result.what_to_tell_care_team.join(' ') : message
       });
-      setActionMessage('Added to Visit Prep with doctor/midwife-ready questions.');
-      onVisitPrepAdded();
+      setActionMessage('Visit Prep is ready with urgency, context, and care-team notes.');
+      onVisitPrepAdded(visitPrepResult);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add this to Visit Prep.');
     } finally {
@@ -99,7 +103,7 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
     try {
       const response = await explainSimply({ ...context, message });
       setSimpleExplanation(response.simple_explanation);
-      setActionMessage('Simple explanation ready below.');
+      setActionMessage('Simple explanation ready. It keeps the same urgent safety route.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not explain this simply.');
     } finally {
@@ -112,7 +116,7 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
       <div className="panel-heading">
         <p className="step-label">Step 3</p>
         <h2 id="ask-title">Ask Matritto</h2>
-        <p>Ask anything in simple words. Matritto keeps urgent concerns clear and care-focused.</p>
+        <p>Run the anchor question or write your own concern in plain language. Urgent routes stay direct and care-focused.</p>
       </div>
       <form onSubmit={handleSubmit} aria-describedby="ask-helper">
         <label htmlFor="ask-message">
@@ -128,52 +132,98 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
         <p className="helper-text" id="ask-helper">
           Use your own words. If something changed, say what changed, when it started, and what worries you most.
         </p>
-        <button type="submit" disabled={loading}>{loading ? 'Asking...' : 'Ask'}</button>
+        <div className="form-action-row">
+          <button type="submit" disabled={loading}>{loading ? 'Preparing guidance...' : 'Run anchor question'}</button>
+          <button
+            type="button"
+            className="button-secondary"
+            onClick={() => setMessage(ANCHOR_DEMO_QUESTION)}
+            disabled={loading}
+          >
+            Restore demo wording
+          </button>
+        </div>
       </form>
-      {loading ? <LoadingState message="Preparing an educational answer..." /> : null}
+      {loading ? <LoadingState message="Preparing structured educational guidance..." /> : null}
       <ErrorMessage message={error} />
       {result ? (
         <>
-          <ResultBlock title="Answer">
+          <ResultBlock title="Structured guidance">
             <div className={`answer-card answer-card-${result.risk_level}`}>
-              <StatusBadge
-                label={`${result.risk_level} risk`}
-                tone={result.safety_route === 'urgent' || result.safety_route === 'emotional_crisis' ? 'urgent' : result.safety_route === 'caution' ? 'caution' : 'neutral'}
-              />
+              <div className="answer-card-topline">
+                <StatusBadge
+                  label={`${result.risk_level} risk`}
+                  tone={result.safety_route === 'urgent' || result.safety_route === 'emotional_crisis' ? 'urgent' : result.safety_route === 'caution' ? 'caution' : 'neutral'}
+                />
+                <span>{result.user_stage} | {result.country}</span>
+              </div>
               <h3>{result.title}</h3>
-              <p className="key-message">{result.key_message}</p>
-              <p className="muted">{result.user_stage} | {result.country} | {result.intent.join(', ')}</p>
+              {result.warm_intro ? <p className="warm-intro">{result.warm_intro}</p> : null}
+              <div className="key-message-block" role="status" aria-live="polite">
+                <span>Key safety message</span>
+                <p className="key-message">{result.key_message}</p>
+              </div>
+              <div className="answer-meta-row" aria-label="Answer metadata">
+                <span>{result.safety_route}</span>
+                <span>{result.answer_style}</span>
+                <span>{result.generation_provider}{result.llm_fallback_used ? ' fallback' : ''}</span>
+              </div>
             </div>
-            <SectionList title="What to do now" items={result.sections.what_to_do_now} urgent={result.risk_level === 'red'} />
-            <SectionList title="When to get help" items={result.sections.when_to_get_help} />
-            <SectionList title="Questions to ask" items={result.sections.questions_for_doctor} />
-            <SectionList title="What this may mean" items={result.sections.what_this_may_mean} />
-            {simpleExplanation ? (
-              <section className="simple-explainer" aria-label="Simple explanation">
-                <h4>Explain simply</h4>
-                <p>{simpleExplanation}</p>
-              </section>
+            <div className="answer-priority-grid">
+              <SectionList title="What to do now" items={result.what_to_do_now.length ? result.what_to_do_now : result.sections.what_to_do_now} urgent={result.risk_level === 'red'} priority />
+              <SectionList title="What not to do" items={result.what_not_to_do.length ? result.what_not_to_do : result.sections.what_not_to_do} urgent={result.risk_level === 'red'} />
+              <SectionList title="Tell your care team" items={result.what_to_tell_care_team.length ? result.what_to_tell_care_team : result.sections.what_to_tell_care_team} />
+            </div>
+            <div className="answer-section-grid answer-section-grid-secondary">
+              <SectionList title="When to get help" items={result.when_to_get_help.length ? result.when_to_get_help : result.sections.when_to_get_help} />
+              <SectionList title="Questions to ask" items={result.questions_to_ask.length ? result.questions_to_ask : result.sections.questions_for_doctor} />
+              <SectionList title="Why this matters" items={result.why_this_matters.length ? result.why_this_matters : result.sections.what_this_may_mean} />
+              <SectionList title="If safe today" items={result.self_care_if_safe.length ? result.self_care_if_safe : result.sections.self_care_if_safe} />
+              <SectionList title="Follow-up questions" items={result.follow_up_questions.length ? result.follow_up_questions : result.sections.follow_up_questions} />
+            </div>
+            {result.practical_next_step ? <p className="next-step">{result.practical_next_step}</p> : null}
+            {result.timeline_suggestion || result.visit_prep_suggestion ? (
+              <div className="suggestion-pair">
+                {result.timeline_suggestion ? <p><strong>Timeline:</strong> {result.timeline_suggestion}</p> : null}
+                {result.visit_prep_suggestion ? <p><strong>Visit Prep:</strong> {result.visit_prep_suggestion}</p> : null}
+              </div>
             ) : null}
+            <section className="simple-explainer" aria-label="Simple explanation">
+              <div className="simple-heading">
+                <div>
+                  <h4>Explain Simply</h4>
+                  <span>Same safety guidance, simpler words.</span>
+                </div>
+                <button
+                  type="button"
+                  className="button-secondary button-simple"
+                  onClick={handleExplainSimply}
+                  disabled={Boolean(actionLoading)}
+                  aria-label="Explain this answer in simpler words"
+                >
+                  {actionLoading === 'simple' ? 'Explaining...' : 'Explain Simply'}
+                </button>
+              </div>
+              {simpleExplanation ? (
+                <p>{simpleExplanation}</p>
+              ) : (
+                <p className="simple-placeholder">Use this when the user needs shorter sentences without changing the urgent advice.</p>
+              )}
+            </section>
             <div className="action-row action-row-priority" aria-label="Answer actions">
-              <button
-                type="button"
-                className="button-secondary button-simple"
-                onClick={handleExplainSimply}
-                disabled={Boolean(actionLoading)}
-                aria-label="Explain this answer in simpler words"
-              >
-                {actionLoading === 'simple' ? 'Explaining...' : 'Explain Simply'}
-              </button>
               <button type="button" onClick={handleSaveToTimeline} disabled={Boolean(actionLoading)}>
-                {actionLoading === 'timeline' ? 'Saving...' : 'Save to Timeline'}
+                {actionLoading === 'timeline' ? 'Saving...' : 'Save concern to journey notes'}
               </button>
               <button type="button" onClick={handleAddToVisitPrep} disabled={Boolean(actionLoading)}>
-                {actionLoading === 'visit-prep' ? 'Adding...' : 'Add to Visit Prep'}
+                {actionLoading === 'visit-prep' ? 'Preparing...' : 'Prepare care-team notes'}
               </button>
               <a className="button-link" href="#sources">View sources</a>
             </div>
             {actionMessage ? <p className="success-message" aria-live="polite">{actionMessage}</p> : null}
-            <p className="muted">{result.safety_note}</p>
+            <div className="answer-limits">
+              <p>{result.safety_note}</p>
+              <p>{result.limitation_note}</p>
+            </div>
           </ResultBlock>
           <SafetyNotice route={result.safety_route} />
           <div id="sources">
@@ -185,12 +235,27 @@ export function AskMatrittoPanel({ context, onTimelineSaved, onVisitPrepAdded }:
   );
 }
 
-function SectionList({ title, items, urgent = false }: { title: string; items: string[]; urgent?: boolean }) {
+function SectionList({
+  title,
+  items,
+  urgent = false,
+  priority = false
+}: {
+  title: string;
+  items: string[];
+  urgent?: boolean;
+  priority?: boolean;
+}) {
   if (!items.length) {
     return null;
   }
+  const className = [
+    'answer-section',
+    urgent ? 'answer-section-urgent' : '',
+    priority ? 'answer-section-priority' : ''
+  ].filter(Boolean).join(' ');
   return (
-    <section className={urgent ? 'answer-section answer-section-urgent' : 'answer-section'}>
+    <section className={className}>
       <h4>{title}</h4>
       <ul>
         {items.map((item) => <li key={item}>{item}</li>)}

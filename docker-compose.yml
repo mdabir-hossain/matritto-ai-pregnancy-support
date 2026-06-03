@@ -10,6 +10,12 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////data/matritto.db}
       RAG_RETRIEVAL_STRATEGY: hybrid
+      LLM_PROVIDER: ${LLM_PROVIDER:-deterministic}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
+      OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-90}
+      OLLAMA_MAX_OUTPUT_TOKENS: ${OLLAMA_MAX_OUTPUT_TOKENS:-900}
+      OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.2}
       LOCAL_EXPORTS_DIR: /app/exports
       CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080
     volumes:

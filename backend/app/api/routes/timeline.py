@@ -22,6 +22,8 @@ router = APIRouter(prefix="/timeline", tags=["timeline"])
 
 
 def _response_from_item(item: TimelineItem) -> TimelineItemResponse:
+    concern = item.concern_redacted
+    summary = item.generated_summary_redacted
     return TimelineItemResponse(
         id=item.id or 0,
         user_id=item.user_id,
@@ -29,12 +31,35 @@ def _response_from_item(item: TimelineItem) -> TimelineItemResponse:
         pregnancy_week=item.pregnancy_week,
         baby_age=item.baby_age,
         country=item.country,
-        concern=item.concern_redacted,
+        concern=concern,
         risk_level=item.risk_level,
-        generated_summary=item.generated_summary_redacted,
+        concern_title=_concern_title(concern),
+        concise_summary=_concise_summary(summary),
+        suggested_follow_up=_suggested_follow_up(item.risk_level),
+        generated_summary=summary,
         source_answer_id=item.source_answer_id,
         created_at=item.created_at,
     )
+
+
+def _concern_title(concern: str) -> str:
+    first_sentence = concern.split(".")[0].strip()
+    if not first_sentence:
+        return "Saved concern"
+    return first_sentence[:80]
+
+
+def _concise_summary(summary: str) -> str:
+    cleaned = " ".join(summary.split())
+    return cleaned[:180] if cleaned else "No summary available."
+
+
+def _suggested_follow_up(risk_level: str) -> str:
+    if risk_level == "red":
+        return "Use urgent care guidance now, then update this Timeline item after contact."
+    if risk_level == "orange":
+        return "Mention this to your doctor or midwife if it persists, worsens, or concerns you."
+    return "Bring this up at a routine care conversation if it remains useful."
 
 
 @router.get("/items", response_model=TimelineItemsResponse)

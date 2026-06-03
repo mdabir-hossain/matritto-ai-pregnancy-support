@@ -10,6 +10,7 @@ export type SourceLabel = {
   publisher?: string | null;
   region?: string | null;
   content_status?: string | null;
+  governance_status?: string | null;
   summary_type?: string | null;
 };
 
@@ -55,10 +56,15 @@ export type ChatRequest = PregnancyContext & {
 
 export type StructuredAnswerSections = {
   what_this_may_mean: string[];
+  why_this_matters: string[];
   what_to_do_now: string[];
   when_to_get_help: string[];
+  what_not_to_do: string[];
   questions_for_doctor: string[];
+  what_to_tell_care_team: string[];
   self_care_if_safe: string[];
+  practical_next_step: string[];
+  follow_up_questions: string[];
 };
 
 export type ChatResponse = {
@@ -70,11 +76,27 @@ export type ChatResponse = {
   answer_id: string;
   user_stage: string;
   country: string;
+  pregnancy_week?: number | null;
+  baby_age_months?: number | null;
   intent: string[];
   risk_level: 'green' | 'yellow' | 'orange' | 'red';
+  answer_style: string;
   title: string;
   short_answer: string;
+  warm_intro: string;
   key_message: string;
+  why_this_matters: string[];
+  what_to_do_now: string[];
+  when_to_get_help: string[];
+  what_not_to_do: string[];
+  questions_to_ask: string[];
+  what_to_tell_care_team: string[];
+  self_care_if_safe: string[];
+  practical_next_step: string;
+  follow_up_questions: string[];
+  timeline_suggestion?: string | null;
+  visit_prep_suggestion?: string | null;
+  source_labels: SourceLabel[];
   sections: StructuredAnswerSections;
   suggested_actions: {
     save_to_timeline: boolean;
@@ -83,7 +105,16 @@ export type ChatResponse = {
     view_sources: boolean;
   };
   safety_note: string;
+  limitation_note: string;
   memory_suggestion?: string | null;
+  generation_provider: string;
+  llm_fallback_used: boolean;
+  llm_model?: string | null;
+  llm_fallback_reason?: string | null;
+  llm_latency_ms?: number | null;
+  llm_json_valid?: boolean | null;
+  validator_status?: string;
+  validator_issues?: string[];
   created_at: string;
 };
 
@@ -137,6 +168,9 @@ export type TimelineItemRequest = {
 
 export type TimelineItemResponse = TimelineItemRequest & {
   id: number;
+  concern_title: string;
+  concise_summary: string;
+  suggested_follow_up: string;
   created_at: string;
 };
 

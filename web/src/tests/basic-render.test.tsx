@@ -5,6 +5,7 @@ import { AskMatrittoPanel } from '../components/AskMatrittoPanel';
 import { SourceLabels } from '../components/SourceLabels';
 import { TimelinePanel } from '../components/TimelinePanel';
 import { VisitPrepPanel } from '../components/VisitPrepPanel';
+import { getDemoDueDateForWeek } from '../demoDefaults';
 
 const demoContext = {
   user_id: 'demo-user',
@@ -35,11 +36,15 @@ describe('Matritto web prototype', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { name: 'Matritto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Safety-first maternal AI guidance/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Demo mode' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Onboarding' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ask Matritto' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument();
-    expect(screen.getByText(/Educational support only/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How Matritto handled this safely' })).toBeInTheDocument();
+    expect(screen.getByText('Local model')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your saved journey notes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Responsible engineering evidence' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Educational support only/).length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText(/matritto-backend: ok/)).toBeInTheDocument();
   });
 
@@ -65,10 +70,13 @@ describe('Matritto web prototype', () => {
     );
 
     expect(screen.getByText('NHS, Antenatal care and appointments')).toBeInTheDocument();
-    expect(screen.getByText('NHS | UK | review: needs_review | content: placeholder_summary')).toBeInTheDocument();
-    expect(screen.getByText('Development summary - requires review before production use.')).toBeInTheDocument();
+    expect(screen.getByText('review: needs_review')).toBeInTheDocument();
+    expect(screen.getByText('content: placeholder_summary')).toBeInTheDocument();
+    expect(screen.getByText('governance: development_summary')).toBeInTheDocument();
+    expect(screen.getByText('Development summary - requires source, content, safety, and clinical review before production use.')).toBeInTheDocument();
     expect(screen.getByText('Reviewed status')).toBeInTheDocument();
     expect(screen.getByText('Content status')).toBeInTheDocument();
+    expect(screen.getByText('Governance status')).toBeInTheDocument();
     expect(screen.getByText('Summary type')).toBeInTheDocument();
     expect(screen.queryByText(/raw chunk text from source/i)).not.toBeInTheDocument();
   });
@@ -92,16 +100,16 @@ describe('Matritto web prototype', () => {
 
     render(
       <>
-        <AskMatrittoPanel context={demoContext} onTimelineSaved={vi.fn()} onVisitPrepAdded={vi.fn()} />
-        <VisitPrepPanel context={demoContext} />
+        <AskMatrittoPanel context={demoContext} onAnswerReady={vi.fn()} onTimelineSaved={vi.fn()} onVisitPrepAdded={vi.fn()} />
+        <VisitPrepPanel context={demoContext} latestAnswer={null} latestQuestion="" seededResult={null} refreshKey={0} />
       </>
     );
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveAccessibleDescription(/what changed/i);
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run anchor question' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Visit type' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /include saved timeline concerns/i })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'Prepare visit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Prepare care-team notes' })).toBeInTheDocument();
   });
 
   it('renders keyboard-friendly Timeline edit and delete controls', async () => {
@@ -136,7 +144,7 @@ describe('Matritto web prototype', () => {
       })
     );
 
-    render(<TimelinePanel context={demoContext} refreshKey={0} />);
+    render(<TimelinePanel context={demoContext} refreshKey={0} latestAnswer={null} latestQuestion="" onTimelineSaved={vi.fn()} />);
 
     expect(await screen.findByRole('button', { name: /edit saved concern 7/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /edit saved concern 7/i }));
@@ -151,5 +159,18 @@ describe('Matritto web prototype', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
     await waitFor(() => expect(screen.getByText('Timeline item deleted.')).toBeInTheDocument());
+  });
+
+  it('keeps the fictional demo due date anchored to week 28', () => {
+    const dueDate = getDemoDueDateForWeek(28);
+    const [year, month, day] = dueDate.split('-').map(Number);
+    const today = new Date();
+    const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+    const dueUtc = Date.UTC(year, month - 1, day);
+    const daysUntilDue = Math.round((dueUtc - todayUtc) / (24 * 60 * 60 * 1000));
+    const daysPregnant = 280 - daysUntilDue;
+    const pregnancyWeek = Math.floor(daysPregnant / 7) + 1;
+
+    expect(pregnancyWeek).toBe(28);
   });
 });

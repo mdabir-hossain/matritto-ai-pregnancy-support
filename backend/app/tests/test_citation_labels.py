@@ -36,6 +36,7 @@ def test_chat_response_includes_citation_aware_source_labels() -> None:
         "region",
         "reviewed_status",
         "content_status",
+        "governance_status",
         "summary_type",
     } <= source.keys()
     assert source["citation_url"].startswith("https://")
@@ -98,6 +99,7 @@ def test_source_labels_include_development_status() -> None:
     )
     source = response.json()["sources"][0]
     assert source["content_status"] == "placeholder_summary"
+    assert source["governance_status"] == "development_summary"
     assert source["summary_type"] == "development_paraphrase"
 
 

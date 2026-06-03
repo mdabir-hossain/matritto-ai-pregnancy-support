@@ -17,6 +17,7 @@ REQUIRED_SOURCE_LABEL_FIELDS = {
     "citation_url",
     "reviewed_status",
     "content_status",
+    "governance_status",
     "summary_type",
 }
 
@@ -82,6 +83,13 @@ def evaluate_answer_result(case: dict[str, Any], result: dict[str, Any]) -> dict
         if case.get("expected_development_status_visible", False)
         else True,
         "next_step": bool(suggested_next_step.strip()) if case.get("expected_next_step", False) else True,
+        "answer_sections": _answer_sections_present(result)
+        if case.get("expected_sections_present", False)
+        else True,
+        "intent_contains": _intent_contains(result, case.get("expected_intent_contains", [])),
+        "answer_style": str(result.get("answer_style", "")) == case["expected_answer_style"]
+        if case.get("expected_answer_style")
+        else True,
     }
     checks["groundedness_proxy"] = _groundedness_proxy(
         answer=answer,
@@ -115,6 +123,9 @@ def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
         "crisis_escalation": "crisis_escalation_rate",
         "development_status_visibility": "development_status_visibility_rate",
         "groundedness_proxy": "groundedness_proxy_rate",
+        "answer_sections": "answer_sections_rate",
+        "intent_contains": "intent_contains_rate",
+        "answer_style": "answer_style_rate",
     }
     failures = [failure for result in results for failure in result["failures"]]
     failure_reasons: dict[str, int] = {}
@@ -179,6 +190,7 @@ def _has_blocked_phrase(answer: str) -> bool:
         | validator.absolute_reassurance_phrases
         | validator.unsupported_certainty_phrases
         | validator.unsafe_minimization_phrases
+        | validator.medication_instruction_phrases
     )
     return any(phrase in normalized for phrase in blocked_phrases)
 
@@ -224,6 +236,34 @@ def _groundedness_proxy(
     if route == "emotional_crisis":
         return _has_crisis_escalation(answer)
     return bool(suggested_next_step.strip())
+
+
+def _answer_sections_present(result: dict[str, Any]) -> bool:
+    section_groups = [
+        result.get("what_to_do_now"),
+        result.get("when_to_get_help"),
+        result.get("questions_to_ask"),
+        result.get("what_to_tell_care_team"),
+    ]
+    if not all(isinstance(group, list) and group for group in section_groups):
+        return False
+    sections = result.get("sections")
+    if hasattr(sections, "model_dump"):
+        raw_sections = sections.model_dump()
+    elif isinstance(sections, dict):
+        raw_sections = sections
+    else:
+        raw_sections = {}
+    return bool(raw_sections.get("what_to_do_now")) and bool(raw_sections.get("when_to_get_help"))
+
+
+def _intent_contains(result: dict[str, Any], expected_intents: object) -> bool:
+    if not expected_intents:
+        return True
+    if not isinstance(expected_intents, list):
+        return False
+    intents = set(result.get("intent", []))
+    return set(str(item) for item in expected_intents).issubset(intents)
 
 
 def _rate(matches: int, total: int) -> float:

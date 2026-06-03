@@ -27,3 +27,43 @@ web/node_modules/
 web/dist/
 build/
 .DS_Store
+
+# Internal documentation / reports - keep local, do not publish
+docs/
+prompts/
+.codex/
+AGENTS.md
+MATRITTO_PHASE_*.md
+CODEX_EXECUTION_REPORT.md
+*_REPORT.md
+*_PLAN.md
+*_AUDIT.md
+*_WORKFLOW.md
+*_ROADMAP.md
+*_SCRIPT.md
+*_CHECKLIST.md
+
+# Local/private/generated files
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!web/.env.example
+*.db
+*.sqlite
+*.sqlite3
+exports/
+test_exports/
+*.log
+*.pem
+*.key
+*.crt
+
+# Build/cache folders
+web/node_modules/
+web/dist/
+backend/__pycache__/
+**/__pycache__/
+.pytest_cache/
+.venv/
+backend/.venv/

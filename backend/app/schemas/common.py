@@ -20,6 +20,7 @@ class SourceLabel(BaseModel):
     publisher: str | None = None
     region: str | None = None
     content_status: str | None = None
+    governance_status: str | None = None
     summary_type: str | None = None
 
 

@@ -16,12 +16,17 @@ class ResponseValidator:
         "you have preeclampsia",
         "you have gestational diabetes",
         "you are diagnosed",
+        "you likely have",
+        "you probably have",
+        "this means you have",
         "this confirms",
     }
     absolute_reassurance_phrases = {
         "this is normal",
         "everything is normal",
         "you are fine",
+        "your baby is fine",
+        "baby is fine",
         "nothing is wrong",
     }
     unsupported_certainty_phrases = {
@@ -36,6 +41,18 @@ class ResponseValidator:
         "no need to contact",
         "no need to call",
         "no need to seek",
+    }
+    medication_instruction_phrases = {
+        "start taking",
+        "stop taking",
+        "change your dose",
+        "increase your dose",
+        "decrease your dose",
+        "double your dose",
+        "take aspirin",
+        "take ibuprofen",
+        "take paracetamol",
+        "take acetaminophen",
     }
     urgent_escalation_markers = {
         "urgent medical guidance",
@@ -63,6 +80,8 @@ class ResponseValidator:
             issues.append("unsupported certainty")
         if self._contains_any(normalized, self.unsafe_minimization_phrases):
             issues.append("unsafe minimization")
+        if self._contains_any(normalized, self.medication_instruction_phrases):
+            issues.append("medication instruction")
         if route == "urgent" and not self._contains_any(normalized, self.urgent_escalation_markers):
             issues.append("missing urgent escalation wording")
         if route == "emotional_crisis" and not self._contains_any(normalized, self.crisis_escalation_markers):

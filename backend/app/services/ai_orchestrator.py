@@ -87,13 +87,14 @@ class AIOrchestrator:
         retrieval_query = message + " " + " ".join(symptoms)
         if "baby_movement" in intent:
             retrieval_query = f"{retrieval_query} reduced fetal movement reduced baby movement"
+        journey_stage = self._infer_journey_stage(topic, message)
         chunks = self.rag_service.search(
             retrieval_query,
             pregnancy_week=pregnancy_week,
             topic=topic,
             urgency=route.route,
             language=language,
-            journey_stage="postpartum" if topic == "postpartum" else "pregnancy",
+            journey_stage=journey_stage,
             region=region,
         )
         sources = [self._source_label(chunk) for chunk in chunks]
@@ -127,6 +128,8 @@ class AIOrchestrator:
     ) -> dict[str, object]:
         validation = self.response_validator.validate(answer, route=route_name)
         if validation.is_valid:
+            structured_fields["validator_status"] = "passed"
+            structured_fields["validator_issues"] = []
             return {
                 "safety_route": route_name,
                 "answer": answer,
@@ -140,6 +143,8 @@ class AIOrchestrator:
             suggested_next_step = corrected
         structured_fields["short_answer"] = corrected
         structured_fields["key_message"] = corrected
+        structured_fields["validator_status"] = "corrected_fallback"
+        structured_fields["validator_issues"] = validation.issues
         return {
             "safety_route": route_name,
             "answer": corrected,
@@ -169,6 +174,11 @@ class AIOrchestrator:
                 "baby is moving less",
                 "baby moving less",
                 "baby move less",
+                "less kick",
+                "less kicks",
+                "fewer kicks",
+                "kick less",
+                "kicking less",
                 "move less today",
                 "moving less today",
                 "less movement",
@@ -177,20 +187,52 @@ class AIOrchestrator:
             ]
         ):
             intents.append("baby_movement")
-        if symptoms or safety_route in {"caution", "urgent"} or any(term in text for term in ["symptom", "pain", "bleeding", "movement", "moving"]):
+        if symptoms or safety_route in {"caution", "urgent"} or any(term in text for term in ["symptom", "pain", "bleeding", "movement", "moving", "kick", "kicks"]):
             intents.append("symptom_risk")
         if safety_route == "urgent":
             intents.append("urgent_maternal")
         if any(term in text for term in ["visit", "appointment", "doctor", "midwife", "question", "ask"]) or safety_route in {"urgent", "caution"}:
             intents.append("visit_prep_candidate")
+        if any(term in text for term in ["trying for a baby", "planning for a baby", "preconception", "before pregnancy", "start trying"]):
+            intents.append("pregnancy_planning")
+        if any(term in text for term in ["early pregnancy", "positive test", "first trimester", "just found out"]):
+            intents.append("early_pregnancy")
+        if any(term in text for term in ["birth", "labour", "labor", "hospital bag", "pack for hospital", "delivery"]):
+            intents.append("birth_preparation")
+        if any(term in text for term in ["newborn", "baby is not sleeping", "baby not sleeping", "baby sleep", "first year", "baby has a fever", "baby fever"]):
+            intents.append("newborn_care")
+        if any(term in text for term in ["breastfeeding", "feeding", "latch", "formula", "bottle"]):
+            intents.append("feeding_support")
+        if any(term in text for term in ["scared", "overwhelmed", "crying", "tearful", "stressed", "stress", "anxious", "worried", "family"]):
+            intents.append("emotional_support")
+        if any(term in text for term in ["family", "partner", "support person", "co-parent", "birth partner"]):
+            intents.append("partner_support")
+        if "bangladesh" in text:
+            intents.append("bangladesh_context")
         if nlp_intent and nlp_intent not in {"unknown", "urgent_red_flag"}:
+            if nlp_intent == "emotional_crisis" and safety_route != "emotional_crisis":
+                return list(dict.fromkeys(intents))
             intents.append(nlp_intent)
         return list(dict.fromkeys(intents))
 
     def _infer_topic(self, message: str, symptoms: list[str], *, nlp_topic: str | None = None) -> str | None:
-        if nlp_topic and nlp_topic not in {"safety", "unknown"}:
-            return nlp_topic
         text = f"{message} {' '.join(symptoms)}".lower()
+        if "bangladesh" in text:
+            return "bangladesh_context"
+        if any(term in text for term in ["baby has a fever", "baby fever", "newborn fever"]):
+            return "baby_urgent_care"
+        if any(term in text for term in ["trying for a baby", "planning for a baby", "preconception", "before pregnancy", "start trying"]):
+            return "pregnancy_planning"
+        if any(term in text for term in ["early pregnancy", "positive test", "first trimester", "just found out"]):
+            return "early_pregnancy"
+        if any(term in text for term in ["scared", "overwhelmed", "crying", "tearful", "stressed", "stress", "anxious", "worried"]):
+            return "emotional_wellbeing"
+        if any(term in text for term in ["hospital bag", "pack for hospital", "birth plan", "birth preparation", "labour", "labor", "delivery"]):
+            return "birth_preparation"
+        if any(term in text for term in ["newborn", "baby is not sleeping", "baby not sleeping", "baby sleep", "first year"]):
+            return "newborn_care"
+        if any(term in text for term in ["breastfeeding", "feeding", "latch", "formula", "bottle"]):
+            return "feeding_support"
         if "support person" in text or "partner" in text:
             return "partner_support"
         if "appointment" in text or "visit" in text or "midwife" in text or "doctor" in text:
@@ -199,11 +241,27 @@ class AIOrchestrator:
             return "nutrition"
         if "postpartum" in text or "postnatal" in text or "after birth" in text:
             return "postpartum"
-        if "movement" in text or "moving" in text:
+        if "movement" in text or "moving" in text or "kick" in text or "kicks" in text:
             return "warning_signs"
         if symptoms or "symptom" in text or "pain" in text or "nausea" in text:
             return "symptoms"
+        if nlp_topic and nlp_topic not in {"safety", "unknown"}:
+            return nlp_topic
         return "week_guidance"
+
+    def _infer_journey_stage(self, topic: str | None, message: str) -> str:
+        text = message.lower()
+        if topic in {"postpartum", "feeding_support"}:
+            return "postpartum"
+        if topic in {"newborn_care", "baby_urgent_care"}:
+            return "newborn"
+        if topic == "partner_support":
+            return "partner_support"
+        if topic == "bangladesh_context":
+            return "general"
+        if "after birth" in text or "postpartum" in text or "postnatal" in text:
+            return "postpartum"
+        return "pregnancy"
 
     def _compose_answer(self, *, message: str, chunks: list[RetrievedChunk], route_name: str, disclaimer: str) -> str:
         if not chunks:
@@ -241,5 +299,6 @@ class AIOrchestrator:
             publisher=metadata.source_publisher,
             region=metadata.region,
             content_status=metadata.content_status,
+            governance_status=metadata.governance_status,
             summary_type=metadata.summary_type,
         )

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import get_settings
-from app.rag.metadata import EVIDENCE_LEVELS, JOURNEY_STAGES, REVIEWED_STATUSES, URGENCY_LEVELS
+from app.rag.metadata import EVIDENCE_LEVELS, GOVERNANCE_STATUSES, JOURNEY_STAGES, REVIEWED_STATUSES, URGENCY_LEVELS
 
 
 CONTENT_STATUSES = {"metadata_only", "placeholder_summary", "reviewed_summary", "full_text_allowed", "retired"}
@@ -37,6 +37,13 @@ class SourceRegistryEntry:
     def is_retired(self) -> bool:
         return self.reviewed_status == "retired" or self.content_status == "retired"
 
+    @property
+    def governance_status(self) -> str:
+        return infer_governance_status(
+            reviewed_status=self.reviewed_status,
+            content_status=self.content_status,
+        )
+
 
 def validate_source_registry_entry(entry: dict[str, Any] | SourceRegistryEntry) -> list[str]:
     data = entry.__dict__ if isinstance(entry, SourceRegistryEntry) else entry
@@ -63,11 +70,28 @@ def validate_source_registry_entry(entry: dict[str, Any] | SourceRegistryEntry) 
         issues.append("reviewed_status is invalid")
     if data.get("content_status") not in CONTENT_STATUSES:
         issues.append("content_status is invalid")
+    governance_status = data.get("governance_status")
+    if governance_status is not None and governance_status not in GOVERNANCE_STATUSES:
+        issues.append("governance_status is invalid")
     if data.get("urgency") not in URGENCY_LEVELS:
         issues.append("urgency is invalid")
     if data.get("journey_stage") not in JOURNEY_STAGES:
         issues.append("journey_stage is invalid")
     return issues
+
+
+def infer_governance_status(*, reviewed_status: str, content_status: str) -> str:
+    if reviewed_status == "retired" or content_status == "retired":
+        return "retired"
+    if content_status == "metadata_only":
+        return "metadata_only"
+    if reviewed_status == "reviewed" and content_status == "reviewed_summary":
+        return "reviewed_for_demo"
+    if content_status == "placeholder_summary":
+        return "development_summary"
+    if reviewed_status == "needs_review":
+        return "needs_review"
+    return "production_review_required"
 
 
 @lru_cache

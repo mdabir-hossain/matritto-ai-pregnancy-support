@@ -52,6 +52,7 @@ def visit_prep(payload: VisitPrepRequest, session: Session = Depends(get_session
         country=payload.region,
         risk_level=risk_level,
         what_mother_noticed=what_mother_noticed,
+        source_answer_id=payload.source_answer_id,
     )
     session.add(
         VisitPrep(

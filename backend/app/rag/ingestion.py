@@ -78,6 +78,7 @@ def build_chunk_metadata(frontmatter: dict[str, Any]) -> RAGMetadata:
         citation_label=source.citation_label,
         citation_url=source.citation_url,
         content_status=str(frontmatter["content_status"]),
+        governance_status=source.governance_status,
         summary_type=str(frontmatter["summary_type"]),
         source_citation_label=source.citation_label,
         source_citation_url=source.citation_url,

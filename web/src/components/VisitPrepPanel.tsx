@@ -1,22 +1,33 @@
-import { useState } from 'react';
-import type { PregnancyContext, VisitPrepResponse } from '../api/matrittoClient';
+import { useEffect, useState } from 'react';
+import type { ChatResponse, PregnancyContext, VisitPrepResponse } from '../api/matrittoClient';
 import { prepareVisit } from '../api/matrittoClient';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingState } from './LoadingState';
 import { ResultBlock } from './ResultBlock';
+import { StatusBadge } from './StatusBadge';
 
 type VisitPrepPanelProps = {
   context: PregnancyContext;
+  latestAnswer: ChatResponse | null;
+  latestQuestion: string;
+  seededResult: VisitPrepResponse | null;
+  refreshKey: number;
 };
 
-export function VisitPrepPanel({ context }: VisitPrepPanelProps) {
-  const [visitType, setVisitType] = useState('midwife check-in');
+export function VisitPrepPanel({ context, latestAnswer, latestQuestion, seededResult, refreshKey }: VisitPrepPanelProps) {
+  const [visitType, setVisitType] = useState('urgent maternity guidance');
   const [symptoms, setSymptoms] = useState('reduced baby movement');
   const [concerns, setConcerns] = useState('baby moving less today, what to tell maternity care');
   const [includeTimeline, setIncludeTimeline] = useState(true);
   const [result, setResult] = useState<VisitPrepResponse | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (seededResult) {
+      setResult(seededResult);
+    }
+  }, [seededResult, refreshKey]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +39,14 @@ export function VisitPrepPanel({ context }: VisitPrepPanelProps) {
           ...context,
           visit_type: visitType,
           symptoms: splitList(symptoms),
-          concerns: splitList(concerns),
+          concerns: buildConcerns(concerns, latestQuestion, latestAnswer),
+          questions: latestAnswer?.questions_to_ask ?? [],
+          pregnancy_week: latestAnswer ? parsePregnancyWeek(latestAnswer.user_stage) : null,
+          risk_level: latestAnswer?.risk_level ?? null,
+          source_answer_id: latestAnswer?.answer_id ?? null,
+          what_mother_noticed: latestAnswer?.what_to_tell_care_team.length
+            ? latestAnswer.what_to_tell_care_team.join(' ')
+            : latestQuestion || null,
           include_timeline: includeTimeline,
           timeline_stage: 'pregnancy'
         })
@@ -44,12 +62,13 @@ export function VisitPrepPanel({ context }: VisitPrepPanelProps) {
     <section className="panel" aria-labelledby="visit-title">
       <div className="panel-heading">
         <p className="step-label">Step 6</p>
-        <h2 id="visit-title">Visit Prep</h2>
-        <p>Convert the demo check-in into concise topics, questions, and reminders for a visit.</p>
+        <h2 id="visit-title">Prepare clear notes for your care team</h2>
+        <p>Turn the saved concern and answer metadata into a concise summary for a midwife, maternity unit, doctor, or urgent care pathway.</p>
       </div>
       <form onSubmit={handleSubmit} aria-describedby="visit-helper">
         <p className="helper-text" id="visit-helper">
-          Write short notes you could say out loud. Saved Timeline concerns can be pulled in automatically.
+          Keep this practical: what changed, when it started, what you noticed, and the question you need answered now.
+          Saved journey notes are included when the checkbox is selected.
         </p>
         <label htmlFor="visit-type">
           Visit type
@@ -73,15 +92,28 @@ export function VisitPrepPanel({ context }: VisitPrepPanelProps) {
           />
           Include saved Timeline concerns
         </label>
-        <button type="submit" disabled={loading}>{loading ? 'Preparing...' : 'Prepare visit'}</button>
+        <button type="submit" disabled={loading}>{loading ? 'Preparing...' : 'Prepare care-team notes'}</button>
       </form>
       {loading ? <LoadingState message="Preparing visit notes..." /> : null}
       <ErrorMessage message={error} />
       {result ? (
-        <ResultBlock title="Visit preparation">
-          <List title="What to mention" items={result.what_to_mention} />
-          <List title="Questions to ask" items={result.questions_to_ask} />
-          <List title="Preparation reminders" items={result.preparation_reminders} />
+        <ResultBlock title="Care-team note pack">
+          <div className="visit-prep-layout">
+            <section>
+              <List title="What to mention" items={result.what_to_mention} />
+              <List title="Questions to ask" items={result.questions_to_ask} />
+              <List title="Preparation reminders" items={result.preparation_reminders} />
+            </section>
+            <aside className="visit-summary-card" aria-label="Visit prep summary metadata">
+              <StatusBadge
+                label={`${result.visit_summary.urgency_level ?? 'routine'} urgency`}
+                tone={result.visit_summary.urgency_level === 'red' ? 'urgent' : result.visit_summary.urgency_level === 'orange' ? 'caution' : 'neutral'}
+              />
+              <strong>{result.visit_summary.user_context ?? `${context.region} care context`}</strong>
+              <span>{result.visit_summary.timeline_context_summary ?? 'Timeline context not included yet.'}</span>
+              <span>Answer ID: {result.visit_summary.source_answer_id ?? 'not linked yet'}</span>
+            </aside>
+          </div>
           <h4>Care-ready summary</h4>
           <dl className="summary-list">
             {Object.entries(result.visit_summary).map(([key, value]) => (
@@ -103,7 +135,7 @@ export function VisitPrepPanel({ context }: VisitPrepPanelProps) {
             />
           </label>
           <p className="muted">{result.disclaimer}</p>
-          <p className="next-step">Demo complete: Timeline and Visit Prep use redacted backend storage and server-side safety checks.</p>
+          <p className="next-step">Demo complete: Visit Prep uses server-side safety context and redacted backend storage.</p>
         </ResultBlock>
       ) : null}
     </section>
@@ -127,4 +159,17 @@ function List({ title, items }: { title: string; items: string[] }) {
 
 function splitList(value: string): string[] {
   return value.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function buildConcerns(value: string, latestQuestion: string, latestAnswer: ChatResponse | null): string[] {
+  const items = splitList(value);
+  if (latestAnswer && latestQuestion && !items.some((item) => item.toLowerCase() === latestQuestion.toLowerCase())) {
+    items.unshift(latestQuestion);
+  }
+  return items;
+}
+
+function parsePregnancyWeek(stage: string): number | null {
+  const match = stage.match(/(\d+)/);
+  return match ? Number(match[1]) : null;
 }

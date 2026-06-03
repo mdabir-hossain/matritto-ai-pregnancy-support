@@ -35,6 +35,9 @@ class TimelineItemResponse(BaseModel):
     country: str
     concern: str
     risk_level: str
+    concern_title: str
+    concise_summary: str
+    suggested_follow_up: str
     generated_summary: str
     source_answer_id: str
     created_at: datetime

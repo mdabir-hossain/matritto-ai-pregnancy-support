@@ -45,4 +45,16 @@ def test_retired_source_can_load_and_is_flagged() -> None:
     source = get_source_by_id("retired-seed-week-guidance-v0")
     assert source is not None
     assert source.is_retired is True
+    assert source.governance_status == "retired"
 
+
+def test_registry_derives_development_governance_status() -> None:
+    source = get_source_by_id("seed-appointment-prep")
+    assert source is not None
+    assert source.governance_status == "development_summary"
+
+
+def test_invalid_governance_status_fails_when_present() -> None:
+    source = load_source_registry()[0].__dict__.copy()
+    source["governance_status"] = "clinically_approved"
+    assert "governance_status is invalid" in validate_source_registry_entry(source)

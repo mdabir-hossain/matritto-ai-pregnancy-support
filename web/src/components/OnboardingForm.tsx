@@ -41,7 +41,7 @@ export function OnboardingForm({ context, onContextChange, onSuccess }: Onboardi
       <div className="panel-heading">
         <p className="step-label">Step 1</p>
         <h2 id="onboarding-title">Onboarding</h2>
-        <p>Save a fictional profile so the rest of the demo uses the same due date and region.</p>
+        <p>Save the fictional profile so every demo step keeps the same week 28 UK context.</p>
       </div>
       <form onSubmit={handleSubmit}>
         <label>
@@ -95,7 +95,7 @@ export function OnboardingForm({ context, onContextChange, onSuccess }: Onboardi
             <span>Week {result.pregnancy_week}</span>
             <span>Trimester {result.trimester}</span>
           </div>
-          <p className="next-step">Next: generate daily guidance with the demo symptoms and mood.</p>
+          <p className="next-step">Next: generate daily guidance with the same fictional pregnancy context.</p>
         </ResultBlock>
       ) : null}
     </section>

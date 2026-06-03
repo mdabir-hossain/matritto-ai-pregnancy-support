@@ -17,7 +17,7 @@ DEFAULT_EVAL_PATH = BASE_DIR / "datasets" / "intent_safety_eval.jsonl"
 DEFAULT_ARTIFACT_PATH = BASE_DIR / "artifacts" / "intent_safety_classifier.joblib"
 DEFAULT_METRICS_PATH = BASE_DIR / "reports" / "intent_safety_metrics.json"
 DEFAULT_REPORT_PATH = BASE_DIR / "reports" / "intent_safety_report.md"
-MODEL_VERSION = "tfidf_logreg_v1"
+MODEL_VERSION = "tfidf_logreg_v2_phase22"
 RANDOM_SEED = 42
 
 
@@ -123,4 +123,3 @@ if __name__ == "__main__":
             sort_keys=True,
         )
     )
-

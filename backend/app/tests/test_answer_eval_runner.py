@@ -57,6 +57,7 @@ def test_source_labels_include_required_fields() -> None:
                 "citation_url": "https://example.test/source",
                 "reviewed_status": "needs_review",
                 "content_status": "placeholder_summary",
+                "governance_status": "development_summary",
                 "summary_type": "development_paraphrase",
             }
         ],

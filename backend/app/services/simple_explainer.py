@@ -20,13 +20,27 @@ class SimpleExplainer:
             )
         if route == "urgent":
             return (
-                f"{disclaimer} This may be urgent. Please seek urgent medical guidance now from your doctor, "
-                "midwife, maternity unit, emergency services, or your local urgent care pathway."
+                f"{disclaimer} This may be urgent. Please seek urgent medical guidance now. "
+                "Contact your doctor, midwife, maternity unit, emergency services, or your local urgent care pathway."
             )
         if route == "caution":
+            next_step = str(answer.get("practical_next_step") or answer.get("suggested_next_step") or "")
             return (
-                f"{disclaimer} I cannot tell what is causing this. If it keeps happening, gets worse, "
-                "or worries you, contact your doctor or midwife."
+                f"{disclaimer} I cannot tell what is causing this. "
+                "Write down when it started and what changed. "
+                f"{next_step or 'Contact your doctor or midwife if it keeps happening, gets worse, or worries you.'}"
+            )
+        if "emotional_support" in intents:
+            return (
+                f"{disclaimer} You sound under a lot of pressure. "
+                "Tell one trusted person what is happening today. "
+                "If you may harm yourself or cannot stay safe, contact emergency services now or reach a trusted person who can stay with you."
+            )
+        short_answer = str(answer.get("short_answer") or answer.get("practical_next_step") or "")
+        if short_answer:
+            return (
+                f"{disclaimer} Short version: {short_answer} "
+                "This is general education, not a diagnosis. Ask your doctor or midwife about personal concerns."
             )
         return (
             f"{disclaimer} This is general education, not a diagnosis. "

@@ -37,7 +37,7 @@ export function SymptomExplainerPanel({ context }: SymptomExplainerPanelProps) {
       <div className="panel-heading">
         <p className="step-label">Step 5</p>
         <h2 id="symptom-title">Symptom Explainer</h2>
-        <p>Use the pre-filled urgent example to show red-flag routing without changing backend safety rules.</p>
+        <p>Use the pre-filled urgent example to show that red-flag language stays on the safety-first route.</p>
       </div>
       <form onSubmit={handleSubmit}>
         <label>

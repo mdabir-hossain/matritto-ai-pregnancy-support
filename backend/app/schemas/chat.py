@@ -20,10 +20,15 @@ class ChatRequest(BaseModel):
 
 class StructuredAnswerSections(BaseModel):
     what_this_may_mean: list[str] = []
+    why_this_matters: list[str] = []
     what_to_do_now: list[str] = []
     when_to_get_help: list[str] = []
+    what_not_to_do: list[str] = []
     questions_for_doctor: list[str] = []
+    what_to_tell_care_team: list[str] = []
     self_care_if_safe: list[str] = []
+    practical_next_step: list[str] = []
+    follow_up_questions: list[str] = []
 
 
 class SuggestedActions(BaseModel):
@@ -42,15 +47,40 @@ class ChatAnswer(BaseModel):
     answer_id: str
     user_stage: str
     country: str
+    pregnancy_week: int | None = None
+    baby_age_months: int | None = None
     intent: list[str]
     risk_level: RiskLevel
+    answer_style: str = "structured"
     title: str
     short_answer: str
+    warm_intro: str = ""
     key_message: str
+    why_this_matters: list[str] = []
+    what_to_do_now: list[str] = []
+    when_to_get_help: list[str] = []
+    what_not_to_do: list[str] = []
+    questions_to_ask: list[str] = []
+    what_to_tell_care_team: list[str] = []
+    self_care_if_safe: list[str] = []
+    practical_next_step: str = ""
+    follow_up_questions: list[str] = []
+    timeline_suggestion: str | None = None
+    visit_prep_suggestion: str | None = None
+    source_labels: list[SourceLabel] = []
     sections: StructuredAnswerSections
     suggested_actions: SuggestedActions
     safety_note: str
+    limitation_note: str
     memory_suggestion: str | None = None
+    generation_provider: str = "deterministic"
+    llm_fallback_used: bool = False
+    llm_model: str | None = None
+    llm_fallback_reason: str | None = None
+    llm_latency_ms: int | None = None
+    llm_json_valid: bool | None = None
+    validator_status: str = "passed"
+    validator_issues: list[str] = []
     created_at: datetime
 
 

@@ -14,6 +14,14 @@ JourneyStage = Literal["pregnancy", "postpartum", "newborn", "partner_support", 
 Urgency = Literal["routine", "caution", "urgent", "crisis"]
 ReviewedStatus = Literal["placeholder", "needs_review", "reviewed", "retired"]
 ContentStatus = Literal["metadata_only", "placeholder_summary", "reviewed_summary", "full_text_allowed", "retired"]
+GovernanceStatus = Literal[
+    "metadata_only",
+    "development_summary",
+    "needs_review",
+    "reviewed_for_demo",
+    "retired",
+    "production_review_required",
+]
 
 
 EVIDENCE_LEVELS = {
@@ -28,6 +36,14 @@ JOURNEY_STAGES = {"pregnancy", "postpartum", "newborn", "partner_support", "gene
 URGENCY_LEVELS = {"routine", "caution", "urgent", "crisis"}
 REVIEWED_STATUSES = {"placeholder", "needs_review", "reviewed", "retired"}
 CONTENT_STATUSES = {"metadata_only", "placeholder_summary", "reviewed_summary", "full_text_allowed", "retired"}
+GOVERNANCE_STATUSES = {
+    "metadata_only",
+    "development_summary",
+    "needs_review",
+    "reviewed_for_demo",
+    "retired",
+    "production_review_required",
+}
 
 
 @dataclass(frozen=True)
@@ -49,6 +65,7 @@ class RAGMetadata:
     citation_label: str | None = None
     citation_url: str | None = None
     content_status: ContentStatus | None = None
+    governance_status: GovernanceStatus | None = None
     chunk_id: str | None = None
     summary_type: str | None = None
     source_citation_label: str | None = None
@@ -93,6 +110,8 @@ def validate_metadata(metadata: RAGMetadata) -> list[str]:
         issues.append("reviewed_status is invalid")
     if metadata.content_status is not None and metadata.content_status not in CONTENT_STATUSES:
         issues.append("content_status is invalid")
+    if metadata.governance_status is not None and metadata.governance_status not in GOVERNANCE_STATUSES:
+        issues.append("governance_status is invalid")
     if metadata.reviewed_status == "reviewed" and metadata.content_status != "reviewed_summary":
         issues.append("reviewed_status cannot be reviewed unless content_status is reviewed_summary")
     if metadata.week_start is not None and not 1 <= metadata.week_start <= 42:

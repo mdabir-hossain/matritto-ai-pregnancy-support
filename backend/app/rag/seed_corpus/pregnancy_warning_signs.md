@@ -36,7 +36,7 @@ reviewed_status: needs_review
 content_status: placeholder_summary
 summary_type: development_paraphrase
 ---
-If fetal movement seems reduced or noticeably different, use urgent professional guidance rather than waiting for a routine app answer. Contact maternity services or urgent care pathways now.
+If fetal movement seems reduced or noticeably different, including fewer kicks or less kicking than usual, use urgent professional guidance rather than waiting for a routine app answer. Contact maternity services or urgent care pathways now.
 
 ---
 chunk_id: warning_breathing_chest_urgent_001

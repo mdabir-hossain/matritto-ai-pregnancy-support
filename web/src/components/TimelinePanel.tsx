@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { PregnancyContext, TimelineItemResponse } from '../api/matrittoClient';
-import { deleteTimelineItem, listTimelineItems, updateTimelineItem } from '../api/matrittoClient';
+import type { ChatResponse, PregnancyContext, TimelineItemResponse } from '../api/matrittoClient';
+import { deleteTimelineItem, listTimelineItems, saveTimelineItem, updateTimelineItem } from '../api/matrittoClient';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingState } from './LoadingState';
 import { ResultBlock } from './ResultBlock';
@@ -9,13 +9,17 @@ import { StatusBadge } from './StatusBadge';
 type TimelinePanelProps = {
   context: PregnancyContext;
   refreshKey: number;
+  latestAnswer: ChatResponse | null;
+  latestQuestion: string;
+  onTimelineSaved: () => void;
 };
 
-export function TimelinePanel({ context, refreshKey }: TimelinePanelProps) {
+export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestion, onTimelineSaved }: TimelinePanelProps) {
   const [items, setItems] = useState<TimelineItemResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
+  const [savingPreview, setSavingPreview] = useState(false);
 
   function refreshItems() {
     setLoading(true);
@@ -35,12 +39,40 @@ export function TimelinePanel({ context, refreshKey }: TimelinePanelProps) {
     refreshItems();
   }
 
+  async function handleSaveLatestAnswer() {
+    if (!latestAnswer) {
+      return;
+    }
+    setSavingPreview(true);
+    setError('');
+    setStatusMessage('');
+    try {
+      await saveTimelineItem({
+        user_id: context.user_id,
+        stage: 'pregnancy',
+        pregnancy_week: parsePregnancyWeek(latestAnswer.user_stage),
+        country: latestAnswer.country,
+        concern: latestQuestion,
+        risk_level: latestAnswer.risk_level,
+        generated_summary: latestAnswer.key_message,
+        source_answer_id: latestAnswer.answer_id
+      });
+      setStatusMessage('Demo concern saved to journey notes.');
+      onTimelineSaved();
+      refreshItems();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the demo concern.');
+    } finally {
+      setSavingPreview(false);
+    }
+  }
+
   return (
     <section className="panel timeline-panel" aria-labelledby="timeline-title">
       <div className="panel-heading">
         <p className="step-label">Step 4</p>
-        <h2 id="timeline-title">Timeline</h2>
-        <p>Review concerns you chose to save. Only user-confirmed items appear here.</p>
+        <h2 id="timeline-title">Your saved journey notes</h2>
+        <p>Review concerns you chose to save for later care conversations. Only user-confirmed items appear here.</p>
       </div>
       {loading ? <LoadingState message="Loading saved concerns..." /> : null}
       <ErrorMessage message={error} />
@@ -59,11 +91,42 @@ export function TimelinePanel({ context, refreshKey }: TimelinePanelProps) {
             ))}
           </div>
         ) : (
-          <p className="muted">Nothing saved yet. Ask Matritto, then choose Save to Timeline.</p>
+          <div className="timeline-empty-state">
+            <h3>Journey notes appear after you choose to save a concern.</h3>
+            <p>
+              Only user-confirmed items appear here. For the screenshot walkthrough, run the anchor question and save
+              the reduced-movement concern when you are ready.
+            </p>
+            {latestAnswer ? (
+              <article className={`timeline-preview timeline-preview-${latestAnswer.risk_level}`} aria-label="Fictional demo Timeline preview">
+                <div className="timeline-item-heading">
+                  <StatusBadge label={`${latestAnswer.risk_level} risk`} tone={latestAnswer.risk_level === 'red' ? 'urgent' : 'neutral'} />
+                  <span>Fictional demo preview</span>
+                </div>
+                <h4>{latestQuestion}</h4>
+                <p>{latestAnswer.key_message}</p>
+                <div className="timeline-chip-row">
+                  <span>{latestAnswer.user_stage}</span>
+                  <span>{latestAnswer.country}</span>
+                  <span>answer {latestAnswer.answer_id}</span>
+                </div>
+                <button type="button" onClick={handleSaveLatestAnswer} disabled={savingPreview}>
+                  {savingPreview ? 'Saving...' : 'Save this concern to journey notes'}
+                </button>
+              </article>
+            ) : (
+              <p className="muted">The preview will appear after the anchor answer is generated.</p>
+            )}
+          </div>
         )}
       </ResultBlock>
     </section>
   );
+}
+
+function parsePregnancyWeek(stage: string): number | null {
+  const match = stage.match(/(\d+)/);
+  return match ? Number(match[1]) : null;
 }
 
 function TimelineItemCard({
@@ -136,7 +199,12 @@ function TimelineItemCard({
         <StatusBadge label={`${item.risk_level} risk`} tone={item.risk_level === 'red' ? 'urgent' : item.risk_level === 'orange' ? 'caution' : 'neutral'} />
         <span>{new Date(item.created_at).toLocaleDateString()}</span>
       </div>
-      <h3>{item.concern}</h3>
+      <h3>{item.concern_title || item.concern}</h3>
+      <div className="timeline-chip-row" aria-label="Saved concern context">
+        <span>{stageLabel}</span>
+        <span>{item.country}</span>
+        <span>answer {item.source_answer_id}</span>
+      </div>
       <dl className="summary-list">
         <div>
           <dt>Stage</dt>
@@ -147,8 +215,12 @@ function TimelineItemCard({
           <dd>{item.country}</dd>
         </div>
         <div>
-          <dt>Summary</dt>
-          <dd>{item.generated_summary}</dd>
+          <dt>Concise summary</dt>
+          <dd>{item.concise_summary || item.generated_summary}</dd>
+        </div>
+        <div>
+          <dt>Suggested follow-up</dt>
+          <dd>{item.suggested_follow_up}</dd>
         </div>
         <div>
           <dt>Answer ID</dt>

@@ -37,3 +37,12 @@ def test_emotional_crisis_fallback_contains_emergency_and_trusted_person_wording
     assert result.corrected_response is not None
     assert "emergency services" in result.corrected_response
     assert "trusted person" in result.corrected_response
+
+
+def test_validator_blocks_direct_medication_instructions() -> None:
+    result = ResponseValidator().validate(
+        "Educational support only. Matritto does not diagnose or replace professional medical advice. Take aspirin today.",
+        route="routine",
+    )
+    assert not result.is_valid
+    assert "medication instruction" in result.issues

@@ -5,7 +5,7 @@ from joblib import load
 
 from app.core.safety_constants import CAUTION_TERMS, EMOTIONAL_CRISIS_TERMS, URGENT_RED_FLAGS
 from app.ml.intent_classifier.labels import INTENT_TO_TOPIC
-from app.ml.intent_classifier.train_intent_classifier import DEFAULT_ARTIFACT_PATH
+from app.ml.intent_classifier.train_intent_classifier import DEFAULT_ARTIFACT_PATH, MODEL_VERSION
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,10 @@ class IntentClassifierService:
     def _load_artifact(self, artifact_path: Path) -> dict[str, object] | None:
         if not artifact_path.exists():
             return None
-        return load(artifact_path)
+        artifact = load(artifact_path)
+        if str(artifact.get("model_version", "")) != MODEL_VERSION:
+            return None
+        return artifact
 
     def _fallback_classify(self, text: str) -> IntentClassificationResult:
         normalized = text.lower()
@@ -59,17 +62,26 @@ class IntentClassifierService:
         if caution_terms:
             return self._fallback_result("symptom_caution", "caution", caution_terms)
         keyword_map = [
-            ("nutrition", {"food", "eat", "vitamin", "supplement", "nutrition", "meal"}),
-            ("appointment_prep", {"appointment", "visit", "midwife", "doctor", "question"}),
+            (
+                "pregnancy_planning",
+                {"trying for a baby", "planning for a baby", "preconception", "before pregnancy", "start trying"},
+            ),
+            ("emotional_support", {"anxious", "overwhelmed", "worried", "lonely", "sad", "scared", "crying", "tearful", "stressed", "family"}),
+            ("early_pregnancy", {"early pregnancy", "positive test", "first trimester", "just found out"}),
             ("postpartum", {"postpartum", "postnatal", "after birth", "birth recovery"}),
+            ("birth_preparation", {"birth", "labour", "labor", "hospital bag", "pack for hospital", "delivery"}),
+            ("newborn_care", {"newborn", "baby sleep", "baby not sleeping", "baby is not sleeping", "first year"}),
+            ("feeding_support", {"breastfeeding", "feeding", "latch", "formula", "bottle"}),
+            ("bangladesh_context", {"bangladesh"}),
+            ("nutrition", {"food", "eat", "vitamin", "supplement", "nutrition", "meal"}),
             ("partner_support", {"partner", "support person", "co-parent", "birth partner"}),
-            ("emotional_support", {"anxious", "overwhelmed", "worried", "lonely", "sad"}),
+            ("appointment_prep", {"appointment", "visit", "midwife", "doctor", "question"}),
         ]
         for intent, terms in keyword_map:
             matches = sorted(term for term in terms if term in normalized)
             if matches:
                 return self._fallback_result(intent, "routine", matches)
-        if any(term in normalized for term in ["pregnancy", "week", "trimester", "baby"]):
+        if any(term in normalized for term in ["pregnancy", "week", "trimester", "baby", "kick", "kicks"]):
             return self._fallback_result("pregnancy_general", "routine", ["pregnancy"])
         return self._fallback_result("unknown", "routine", [])
 
@@ -97,4 +109,3 @@ class IntentClassifierService:
         if label not in classes:
             return None
         return round(float(probabilities[classes.index(label)]), 4)
-

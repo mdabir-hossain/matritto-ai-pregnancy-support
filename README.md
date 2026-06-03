@@ -1,6 +1,6 @@
 # Matritto
 
-Matritto is a local AI + RAG + NLP pregnancy-guidance prototype that shows how to build safety-aware educational support, appointment preparation, and privacy-conscious persistence without an external LLM.
+Matritto is a local AI + ML + RAG + NLP pregnancy-guidance prototype that shows how to build safety-aware educational support, appointment preparation, and privacy-conscious persistence without requiring an external LLM.
 
 > Matritto provides educational support only and does not replace medical advice.
 
@@ -12,17 +12,21 @@ The system routes the concern urgent/red, returns structured guidance, shows met
 
 This is a recruiter-facing engineering project, not a production medical product.
 
+Phase 23.5 polishes that showcase into a more screenshot-ready product demo: the week-28 due date is generated dynamically, the hero and walkthrough are tighter, the urgent answer card has clearer hierarchy, Timeline can show a user-confirmed demo concern, Visit Prep receives stronger risk/source context, and the technical proof/evidence sections read as responsible engineering checks rather than clinical claims.
+
+Phase 24 adds an optional local Ollama experiment behind `LLM_PROVIDER=ollama`. Deterministic generation remains the default; Ollama is used only when explicitly configured, requests structured JSON through the backend, and falls back safely when Ollama is unavailable, the model is missing, JSON parsing fails, or safety validation rejects the output.
+
 ## Core Demo Flow
 
-1. Onboarding creates a fictional 28-week UK demo profile.
+1. Onboarding creates a fictional UK demo profile whose due date is recalculated so it stays at week 28.
 2. Daily Guidance shows journey-aware guidance for the same profile.
 3. Ask Matritto answers: "My baby is moving less today. What should I do?"
 4. SafetyRouter classifies the concern as urgent/red.
-5. The answer card shows what to do now, when to get help, questions to ask, and source labels.
+5. The answer card makes the urgent key message and "what to do now" section most prominent, then shows supporting sections and source labels.
 6. Explain Simply keeps the urgent message and "Do not wait" wording.
 7. Save to Timeline stores the concern in privacy-safe redacted persistence.
 8. Timeline supports review, edit, and delete with confirmation.
-9. Visit Prep includes the saved concern in a concise care-ready summary.
+9. Visit Prep includes the saved concern or latest answer context in a concise care-ready summary.
 
 ## Architecture
 
@@ -43,6 +47,8 @@ RAGService + Hybrid Retrieval
 EvidenceRanker
 |
 SafeStructuredAnswerGenerator
+|
+LLM Provider Boundary
 |
 ResponseValidator
 |
@@ -79,13 +85,15 @@ GitHub Actions CI
 - Metadata-aware RAG over local source-linked development summaries.
 - Hybrid retrieval combining keyword, BM25, topic, urgency, stage, region, week, and review-status signals.
 - EvidenceRanker to prioritize relevant source metadata before answer generation.
-- Deterministic structured answer generator with a provider-agnostic path for future LLM work.
+- Deterministic adaptive answer composer with a provider-agnostic LLM boundary, optional local Ollama comparison, and safe fallback.
 - ResponseValidator as the final safety gate for disclaimers, escalation wording, blocked diagnosis/reassurance phrases, and unsafe minimization.
 - Deterministic evaluation runners for RAG retrieval, answer quality, and NLP classification.
 
 ## RAG And Retrieval
 
 Matritto uses local Markdown development summaries linked to a metadata-first source registry. Source labels include citation label, citation URL, publisher, region, evidence level, review status, content status, and summary type.
+
+Phase 22 expands the local development corpus across pregnancy planning, early pregnancy, birth preparation, nutrition, emotional wellbeing, appointment preparation, postpartum recovery, feeding support, newborn sleep, baby urgent-care style routing, family support, UK context, and Bangladesh fallback context. These summaries remain short development paraphrases requiring review.
 
 Retrieval strategies:
 
@@ -112,18 +120,17 @@ Current controls:
 
 ## Evaluation Results
 
-Latest Phase 20 verification:
+Latest Phase 24 verification:
 
-- Backend tests: `165 passed`.
-- RAG hybrid eval: 40 queries, all current route/topic/urgency/source-type/journey-stage/region metrics at `1.0`.
-- RAG comparison: keyword and hybrid all current metrics at `1.0`; BM25 keeps the known `urgent-003` topic/source-type miss.
-- Answer eval: 30 cases, all current rates at `1.0`.
-- NLP eval: intent accuracy `0.9737`, macro F1 `0.9524`, safety route accuracy `1.0`, urgent recall `1.0`, emotional crisis recall `1.0`.
-- Web tests: 1 test file, 4 tests passed.
-- Docker default stack: backend health and frontend checks passed.
-- Optional PostgreSQL profile: migration and backend/frontend health checks passed.
-
-Known NLP limitation: `partner_support-010` predicts `appointment_prep` instead of `partner_support`, while safety route remains `routine`.
+- Backend tests: `182 passed`.
+- RAG hybrid eval: 58 queries, all current route/topic/urgency/source-type/journey-stage/region metrics at `1.0`.
+- RAG comparison: hybrid and BM25 all current metrics at `1.0`; keyword keeps documented lexical baseline misses without urgent-route regression.
+- Answer eval: 47 cases, all current rates at `1.0`, including source governance status, section, answer-style, escalation, and blocked-phrase checks.
+- NLP eval: 58 cases, safety route accuracy `1.0`, urgent recall `1.0`, emotional crisis recall `1.0`, intent accuracy `0.9828`, macro F1 `0.9841`.
+- Local LLM comparison: 12 deterministic cases passed; 12 Ollama cases using `qwen2.5-coder:7b` passed with JSON parsing successful and one validator correction.
+- Web tests: 1 test file, 5 tests passed.
+- Web build: Vite production build completed successfully.
+- Docker smoke-test status is recorded in the Phase 24 report.
 
 ## Docker, PostgreSQL, And CI
 
@@ -217,7 +224,20 @@ python -m app.evaluation.rag_eval_runner --compare
 python -m app.evaluation.answer_eval_runner
 python -m app.ml.intent_classifier.train_intent_classifier
 python -m app.evaluation.nlp_eval_runner
+python -m app.evaluation.local_llm_answer_comparison_runner --provider deterministic
 ```
+
+Optional local Ollama comparison, if Ollama is running and the model is installed:
+
+```powershell
+ollama list
+$env:LLM_PROVIDER="ollama"
+$env:OLLAMA_MODEL="qwen2.5-coder:7b"
+python -m app.evaluation.local_llm_answer_comparison_runner --provider ollama
+$env:LLM_PROVIDER="deterministic"
+```
+
+Ollama is local, optional, and off by default. Do not use real health data for local LLM experiments, and do not commit real `.env` files.
 
 Web:
 
@@ -229,16 +249,18 @@ npm run build
 
 ## Screenshots
 
-Screenshots are not included yet. Use [docs/SCREENSHOT_CHECKLIST.md](docs/SCREENSHOT_CHECKLIST.md) to capture the fictional demo flow safely.
+Screenshots are not included yet. Use [docs/SCREENSHOT_CHECKLIST.md](docs/SCREENSHOT_CHECKLIST.md) to capture the fictional Phase 23.5 demo flow safely.
 
 Expected filenames:
 
-- `docs/screenshots/01_demo_top_backend_connected.png`
-- `docs/screenshots/02_ask_red_answer_card.png`
-- `docs/screenshots/03_explain_simply.png`
-- `docs/screenshots/04_timeline_saved_concern.png`
-- `docs/screenshots/05_visit_prep_summary.png`
-- `docs/screenshots/06_mobile_layout.png`
+- `docs/screenshots/01_recruiter_demo_hero.png`
+- `docs/screenshots/02_safety_critical_answer_card.png`
+- `docs/screenshots/03_explain_simply_accessibility.png`
+- `docs/screenshots/04_ai_pipeline_technical_proof.png`
+- `docs/screenshots/05_timeline_journey_memory.png`
+- `docs/screenshots/06_visit_prep_care_summary.png`
+- `docs/screenshots/07_project_evidence_section.png`
+- `docs/screenshots/08_mobile_demo_flow.png`
 
 ## License
 
@@ -253,6 +275,10 @@ Matritto is educational support only, not production medical software or a medic
 - [Architecture](docs/ARCHITECTURE.md)
 - [API spec](docs/API_SPEC.md)
 - [RAG system design](docs/RAG_SYSTEM_DESIGN.md)
+- [LLM provider design](docs/LLM_PROVIDER_DESIGN.md)
+- [Ollama local provider experiment](docs/OLLAMA_LOCAL_PROVIDER_EXPERIMENT.md)
+- [Answer quality roadmap](docs/ANSWER_QUALITY_ROADMAP.md)
+- [Observability and evaluation](docs/OBSERVABILITY_AND_EVALUATION.md)
 - [Safety and medical boundaries](docs/SAFETY_AND_MEDICAL_BOUNDARIES.md)
 - [Privacy-first architecture](docs/PRIVACY_FIRST_ARCHITECTURE.md)
 - [Auth/security design](docs/AUTH_SECURITY_DESIGN.md)
@@ -274,7 +300,8 @@ Matritto is educational support only, not production medical software or a medic
 
 - Not production-ready.
 - No real authentication or verified identity provider.
-- No external LLM.
+- No paid/cloud LLM.
+- Optional local Ollama experiment is off by default.
 - No vector database.
 - No clinician-reviewed production content.
 - No production cloud deployment.
