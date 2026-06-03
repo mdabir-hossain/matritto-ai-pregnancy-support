@@ -1,34 +1,38 @@
-# Matritto
+# Matritto — Safety-Aware AI + RAG Pregnancy Companion
 
-Matritto is a local AI + ML + RAG + NLP pregnancy-guidance prototype that shows how to build safety-aware educational support, appointment preparation, and privacy-conscious persistence without requiring an external LLM.
+Matritto is a local **AI + RAG + NLP pregnancy companion prototype** built to demonstrate how safety-aware AI systems can support educational maternal-health guidance, journey-aware support, and appointment preparation.
 
-> Matritto provides educational support only and does not replace medical advice.
+The project focuses on responsible AI engineering in a safety-sensitive domain: safety routing, retrieval grounding, source transparency, response validation, privacy-aware persistence, deterministic evaluation, and local LLM experimentation.
 
-## 60-Second Summary
+> **Matritto provides educational support only. It does not diagnose, provide clinical triage, replace a doctor or midwife, or make production medical claims.**
 
-Pregnancy guidance apps can be noisy, generic, or vague exactly when a user needs clear next steps. Matritto demonstrates a safer AI product architecture around one portfolio-ready scenario: a fictional 28-week pregnant mother in the UK asks, "My baby is moving less today. What should I do?"
+---
 
-The system routes the concern urgent/red, returns structured guidance, shows metadata-first source labels, preserves urgency in Explain Simply, saves the concern to Timeline, and includes it in Visit Prep.
+## Overview
 
-This is a recruiter-facing engineering project, not a production medical product.
+Pregnancy guidance tools can easily become generic, vague, or unsafe when users ask sensitive questions. Matritto explores how to build a more responsible AI-style support system by separating safety decisions, retrieval, answer generation, validation, and persistence into clear engineering layers.
 
-Phase 23.5 polishes that showcase into a more screenshot-ready product demo: the week-28 due date is generated dynamically, the hero and walkthrough are tighter, the urgent answer card has clearer hierarchy, Timeline can show a user-confirmed demo concern, Visit Prep receives stronger risk/source context, and the technical proof/evidence sections read as responsible engineering checks rather than clinical claims.
+The prototype demonstrates:
 
-Phase 24 adds an optional local Ollama experiment behind `LLM_PROVIDER=ollama`. Deterministic generation remains the default; Ollama is used only when explicitly configured, requests structured JSON through the backend, and falls back safely when Ollama is unavailable, the model is missing, JSON parsing fails, or safety validation rejects the output.
+* Safety-aware pregnancy and postpartum educational guidance.
+* Source-linked RAG with metadata-first citation labels.
+* Advisory NLP classification for intent and safety-route support.
+* Structured answer cards with practical next steps.
+* Explain Simply mode that preserves safety escalation.
+* Timeline notes and Visit Prep summaries for care conversations.
+* Privacy-conscious persistence with redacted free-text fields.
+* Optional local LLM integration using Ollama with deterministic fallback.
+* Dockerized local review and CI-backed evaluation.
 
-## Core Demo Flow
+This is a **portfolio engineering project**, not a production medical product.
 
-1. Onboarding creates a fictional UK demo profile whose due date is recalculated so it stays at week 28.
-2. Daily Guidance shows journey-aware guidance for the same profile.
-3. Ask Matritto answers: "My baby is moving less today. What should I do?"
-4. SafetyRouter classifies the concern as urgent/red.
-5. The answer card makes the urgent key message and "what to do now" section most prominent, then shows supporting sections and source labels.
-6. Explain Simply keeps the urgent message and "Do not wait" wording.
-7. Save to Timeline stores the concern in privacy-safe redacted persistence.
-8. Timeline supports review, edit, and delete with confirmation.
-9. Visit Prep includes the saved concern or latest answer context in a concise care-ready summary.
+---
 
-## Architecture
+## Key Features
+
+### AI Guidance Flow
+
+Matritto uses a structured backend pipeline to avoid treating an LLM as the source of truth.
 
 ```text
 User / React Web Prototype
@@ -40,13 +44,10 @@ SafetyRouter
 IntentClassifierService
 |
 RAGService + Hybrid Retrieval
-|-- Keyword baseline
-|-- BM25 baseline
-`-- Metadata signals
 |
 EvidenceRanker
 |
-SafeStructuredAnswerGenerator
+Structured Answer Generator
 |
 LLM Provider Boundary
 |
@@ -57,7 +58,189 @@ Structured Answer Card
 Timeline + Visit Prep + Privacy-Safe Persistence
 ```
 
-Deployment shape:
+### Product Features
+
+* **Onboarding**: creates a fictional pregnancy profile for local demo use.
+* **Daily Guidance**: shows journey-aware educational guidance.
+* **Ask Matritto**: answers pregnancy, postpartum, newborn, emotional wellbeing, family-support, and visit-prep style questions.
+* **Explain Simply**: rewrites guidance in simpler language without weakening urgent safety wording.
+* **Source Labels**: displays metadata-first source information instead of exposing raw retrieved chunks.
+* **Timeline**: lets the user save, review, edit, and delete user-confirmed journey notes.
+* **Visit Prep**: converts concerns and timeline notes into concise care-team preparation summaries.
+* **Technical Proof Panel**: shows safe metadata such as route, risk level, retrieval strategy, provider status, validator status, and storage boundary.
+
+---
+
+## AI Engineering
+
+### Safety Router
+
+Matritto uses a rules-first `SafetyRouter` before retrieval or answer generation. It detects urgent pregnancy red flags and emotional-crisis language so that sensitive prompts are not handled like routine questions.
+
+The safety router remains the final authority for explicit urgent or crisis wording. The NLP classifier can support routing, but it cannot downgrade safety decisions.
+
+### NLP Classifier
+
+The project includes an advisory NLP classifier using:
+
+* **TF-IDF**
+* **Logistic Regression**
+* intent labels
+* safety-route labels
+* deterministic fallback behavior
+
+The classifier helps support topic and route prediction, but it does not replace explicit safety rules.
+
+### RAG Retrieval
+
+Matritto uses local source-linked development summaries and a metadata-first source registry.
+
+Supported retrieval strategies:
+
+* `keyword`: deterministic token-overlap baseline.
+* `bm25`: local lexical ranking baseline.
+* `hybrid`: default strategy combining BM25, keyword overlap, and metadata signals.
+* `vector_ready`: interface stub for future vector retrieval.
+
+Hybrid retrieval uses metadata signals such as:
+
+* topic
+* urgency
+* journey stage
+* region
+* pregnancy week
+* source type
+* evidence level
+* review status
+* content status
+
+Vector retrieval is intentionally deferred until source quality, chunk metadata, and evaluation fixtures are mature enough to make embeddings meaningful.
+
+### Evidence Ranking
+
+The `EvidenceRanker` prioritizes retrieved material using source metadata, urgency, region, journey stage, week relevance, and review/content status.
+
+Source labels include fields such as:
+
+* source ID
+* chunk ID
+* citation label
+* citation URL
+* publisher
+* region
+* evidence level
+* review status
+* content status
+* governance status
+* summary type
+
+Raw retrieved chunks are not returned to the frontend.
+
+---
+
+## Local LLM Integration
+
+Matritto has a provider-agnostic LLM boundary, but deterministic generation remains the default.
+
+Supported provider modes include:
+
+```text
+LLM_PROVIDER=deterministic
+LLM_PROVIDER=mock
+LLM_PROVIDER=ollama
+```
+
+The optional local Ollama provider:
+
+* runs through the backend only
+* uses local Ollama `/api/chat`
+* requests structured JSON fields
+* validates schema completeness
+* applies Matritto safety checks
+* passes output through `ResponseValidator`
+* exposes safe metadata only
+* falls back deterministically when needed
+
+Fallback is used when:
+
+* Ollama is unavailable
+* the configured model is missing
+* the request times out
+* JSON parsing fails
+* required fields are missing
+* provider output weakens safety language
+* provider output fails validation
+
+The local LLM path does not expose raw prompts, raw model responses, raw health text, or raw retrieved chunks.
+
+---
+
+## Safety and Guardrails
+
+Matritto must not:
+
+* diagnose a condition
+* say symptoms are harmless
+* say everything is normal
+* replace clinician advice
+* recommend medication changes
+* minimize urgent symptoms
+* make clinical-readiness claims
+
+Current safety controls:
+
+* SafetyRouter runs before retrieval and answer generation.
+* ResponseValidator runs after answer generation.
+* Explain Simply reuses the same safety route.
+* Urgent and crisis-style responses keep escalation wording.
+* Source labels are metadata-first.
+* Timeline audit events are metadata-only.
+* Free-text persistence uses redacted fields.
+* Optional LLM output cannot override safety route or risk level.
+
+---
+
+## Privacy-Conscious Architecture
+
+Matritto is designed around minimal and careful data handling.
+
+Implemented privacy-related features:
+
+* SQLModel persistence layer.
+* SQLite default local database.
+* Optional PostgreSQL readiness through Docker Compose.
+* Redacted free-text fields.
+* Prototype user scoping for Timeline actions.
+* Consent workflow stubs.
+* Export/delete workflow stubs.
+* Metadata-only audit events.
+* No raw health-text analytics.
+* No raw prompt or local LLM response logging.
+* No production secrets or real `.env` files required.
+
+This is still a prototype and does not include production authentication, encryption policy, role-based access control, retention governance, or production audit review.
+
+---
+
+## Web Prototype
+
+The frontend is built with:
+
+* React
+* Vite
+* TypeScript
+* component-based UI
+* local API client
+* structured answer rendering
+* source label display
+* Timeline and Visit Prep panels
+* Technical Proof panel
+
+The web app is a local prototype intended for portfolio review and fictional demo data only.
+
+---
+
+## Deployment Shape
 
 ```text
 Browser
@@ -71,88 +254,86 @@ FastAPI backend container
 |
 GitHub Actions CI
 |-- backend tests
-|-- RAG eval
-|-- answer eval
-|-- NLP eval
+|-- RAG evaluation
+|-- answer evaluation
+|-- NLP evaluation
 |-- web tests/build
-`-- Docker image build checks
+`-- Docker image build validation
 ```
 
-## AI Engineering Highlights
+SQLite is the default local/demo database. PostgreSQL is available as local readiness scaffolding, not production deployment.
 
-- Rules-first SafetyRouter for urgent pregnancy red flags and emotional-crisis language.
-- Advisory NLP intent and safety classifier using local TF-IDF plus Logistic Regression.
-- Metadata-aware RAG over local source-linked development summaries.
-- Hybrid retrieval combining keyword, BM25, topic, urgency, stage, region, week, and review-status signals.
-- EvidenceRanker to prioritize relevant source metadata before answer generation.
-- Deterministic adaptive answer composer with a provider-agnostic LLM boundary, optional local Ollama comparison, and safe fallback.
-- ResponseValidator as the final safety gate for disclaimers, escalation wording, blocked diagnosis/reassurance phrases, and unsafe minimization.
-- Deterministic evaluation runners for RAG retrieval, answer quality, and NLP classification.
-
-## RAG And Retrieval
-
-Matritto uses local Markdown development summaries linked to a metadata-first source registry. Source labels include citation label, citation URL, publisher, region, evidence level, review status, content status, and summary type.
-
-Phase 22 expands the local development corpus across pregnancy planning, early pregnancy, birth preparation, nutrition, emotional wellbeing, appointment preparation, postpartum recovery, feeding support, newborn sleep, baby urgent-care style routing, family support, UK context, and Bangladesh fallback context. These summaries remain short development paraphrases requiring review.
-
-Retrieval strategies:
-
-- `keyword`: deterministic token-overlap baseline.
-- `bm25`: local lexical scoring baseline.
-- `hybrid`: default strategy combining BM25, keyword overlap, and metadata signals.
-- `vector_ready`: explicit interface stub for future vector retrieval.
-
-Vector search is intentionally deferred until source registry quality, chunk metadata, and evaluation fixtures are stable enough to make vector retrieval meaningful.
-
-## Safety And Guardrails
-
-Matritto must not diagnose, say symptoms are harmless, say everything is normal, replace clinician advice, recommend medication changes, or minimize urgent symptoms.
-
-Current controls:
-
-- SafetyRouter runs before retrieval and answer generation.
-- Reduced baby movement routes urgent/red.
-- Explain Simply reuses the same safety path and does not soften urgent escalation.
-- ResponseValidator checks every generated sensitive response.
-- Source labels are metadata-first and do not expose raw retrieved chunks.
-- Timeline audit events are metadata-only.
-- Free-text persistence uses redacted fields where storage is needed.
+---
 
 ## Evaluation Results
 
-Latest Phase 24 verification:
+Latest local verification includes:
 
-- Backend tests: `182 passed`.
-- RAG hybrid eval: 58 queries, all current route/topic/urgency/source-type/journey-stage/region metrics at `1.0`.
-- RAG comparison: hybrid and BM25 all current metrics at `1.0`; keyword keeps documented lexical baseline misses without urgent-route regression.
-- Answer eval: 47 cases, all current rates at `1.0`, including source governance status, section, answer-style, escalation, and blocked-phrase checks.
-- NLP eval: 58 cases, safety route accuracy `1.0`, urgent recall `1.0`, emotional crisis recall `1.0`, intent accuracy `0.9828`, macro F1 `0.9841`.
-- Local LLM comparison: 12 deterministic cases passed; 12 Ollama cases using `qwen2.5-coder:7b` passed with JSON parsing successful and one validator correction.
-- Web tests: 1 test file, 5 tests passed.
-- Web build: Vite production build completed successfully.
-- Docker smoke-test status is recorded in the Phase 24 report.
+| Area                           |                 Result |
+| ------------------------------ | ---------------------: |
+| Backend tests                  |             182 passed |
+| RAG evaluation                 |               58 cases |
+| Answer-quality evaluation      |               47 cases |
+| Safety-route accuracy          |                    1.0 |
+| Urgent recall                  |                    1.0 |
+| Emotional-crisis recall        |                    1.0 |
+| NLP intent accuracy            |                 0.9828 |
+| NLP macro F1                   |                 0.9841 |
+| Deterministic local comparison |        12 cases passed |
+| Ollama local comparison        |        12 cases passed |
+| Web tests                      |               5 passed |
+| Web build                      | Completed successfully |
 
-## Docker, PostgreSQL, And CI
+The evaluation suite checks deterministic regression behavior, not clinical correctness. The project still requires clinician/content review before any production use.
 
-- SQLite remains the default local/demo database.
-- Docker Compose runs the FastAPI backend and static Vite/React web app.
-- Optional PostgreSQL readiness is available through the Docker Compose `postgres` profile.
-- Alembic migrations run against SQLite or the optional PostgreSQL profile.
-- GitHub Actions CI runs backend tests, RAG eval, answer eval, NLP train/eval, web tests/build, and Docker image build validation.
+---
 
-CI and Docker are readiness scaffolding. They do not make Matritto production-ready.
+## Tech Stack
 
-## Cloud/Azure Readiness
+### Backend
 
-Azure deployment is planned but not implemented. The recommended future path would use Azure Container Registry, Azure Container Apps or App Service, Azure Database for PostgreSQL, Azure Key Vault, Azure Monitor, and GitHub Actions with manual approval.
+* Python
+* FastAPI
+* SQLModel
+* SQLite
+* PostgreSQL readiness
+* Alembic
+* Pytest
 
-A public hosted demo is intentionally deferred until safety, privacy, authentication, content review, and logging controls are stronger. For now, the Docker local demo plus portfolio docs is the safer review path.
+### AI / ML / NLP
 
-See [Azure deployment plan](docs/AZURE_DEPLOYMENT_PLAN.md), [hosted demo decision](docs/HOSTED_DEMO_DECISION.md), [Azure architecture](docs/AZURE_ARCHITECTURE.md), and [Azure cost/risk notes](docs/AZURE_COST_AND_RISK_NOTES.md).
+* RAG
+* BM25
+* Hybrid retrieval
+* TF-IDF
+* Logistic Regression
+* Intent classification
+* Safety-route classification
+* Structured answer generation
+* Response validation
+* Local LLM integration
+* Ollama
+
+### Frontend
+
+* React
+* Vite
+* TypeScript
+* Vitest
+
+### DevOps
+
+* Docker
+* Docker Compose
+* GitHub Actions
+* Nginx static web container
+* CI evaluation runners
+
+---
 
 ## Run Locally
 
-Backend:
+### Backend
 
 ```powershell
 cd backend
@@ -162,7 +343,13 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Web:
+Backend health check:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+### Web
 
 ```powershell
 cd web
@@ -176,9 +363,17 @@ Open:
 http://127.0.0.1:5173
 ```
 
-The web client uses `VITE_MATRITTO_API_BASE_URL`, defaulting to `http://localhost:8000`.
+The web client uses `VITE_MATRITTO_API_BASE_URL`, defaulting to:
+
+```text
+http://localhost:8000
+```
+
+---
 
 ## Run With Docker
+
+From the repository root:
 
 ```powershell
 docker compose build
@@ -197,7 +392,17 @@ Backend health:
 Invoke-RestMethod http://127.0.0.1:8000/health
 ```
 
-Optional PostgreSQL profile:
+Stop containers:
+
+```powershell
+docker compose down
+```
+
+---
+
+## Optional PostgreSQL Profile
+
+SQLite is recommended for quick local review. PostgreSQL is available as an optional local profile.
 
 ```powershell
 $env:DATABASE_URL="postgresql+psycopg://matritto:matritto_dev_password@matritto-postgres:5432/matritto"
@@ -206,7 +411,7 @@ docker compose --profile postgres run --rm matritto-backend python -m alembic up
 docker compose --profile postgres up -d --build matritto-backend matritto-web
 ```
 
-Return to SQLite-only demo mode:
+Return to SQLite-only mode:
 
 ```powershell
 Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
@@ -214,7 +419,13 @@ docker compose down
 docker compose up -d --build
 ```
 
+Do not use the placeholder PostgreSQL password in production.
+
+---
+
 ## Run Evaluations
+
+From the backend directory:
 
 ```powershell
 cd backend
@@ -227,7 +438,7 @@ python -m app.evaluation.nlp_eval_runner
 python -m app.evaluation.local_llm_answer_comparison_runner --provider deterministic
 ```
 
-Optional local Ollama comparison, if Ollama is running and the model is installed:
+Optional local Ollama comparison:
 
 ```powershell
 ollama list
@@ -237,9 +448,7 @@ python -m app.evaluation.local_llm_answer_comparison_runner --provider ollama
 $env:LLM_PROVIDER="deterministic"
 ```
 
-Ollama is local, optional, and off by default. Do not use real health data for local LLM experiments, and do not commit real `.env` files.
-
-Web:
+Run frontend tests and build:
 
 ```powershell
 cd web
@@ -247,65 +456,63 @@ npm test
 npm run build
 ```
 
-## Screenshots
+---
 
-Screenshots are not included yet. Use [docs/SCREENSHOT_CHECKLIST.md](docs/SCREENSHOT_CHECKLIST.md) to capture the fictional Phase 23.5 demo flow safely.
+## Environment Variables
 
-Expected filenames:
+Common backend variables:
 
-- `docs/screenshots/01_recruiter_demo_hero.png`
-- `docs/screenshots/02_safety_critical_answer_card.png`
-- `docs/screenshots/03_explain_simply_accessibility.png`
-- `docs/screenshots/04_ai_pipeline_technical_proof.png`
-- `docs/screenshots/05_timeline_journey_memory.png`
-- `docs/screenshots/06_visit_prep_care_summary.png`
-- `docs/screenshots/07_project_evidence_section.png`
-- `docs/screenshots/08_mobile_demo_flow.png`
+```env
+DATABASE_URL=sqlite:///./matritto.db
+RAG_RETRIEVAL_STRATEGY=hybrid
+LLM_PROVIDER=deterministic
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5-coder:7b
+OLLAMA_TIMEOUT_SECONDS=90
+OLLAMA_MAX_OUTPUT_TOKENS=900
+OLLAMA_TEMPERATURE=0.2
+```
 
-## License
+Common web variable:
 
-Repository code is licensed under the [MIT License](LICENSE). Matritto's source summaries are development paraphrases and require content/license review before production use; see [license and content notes](docs/LICENSE_AND_CONTENT_NOTES.md).
+```env
+VITE_MATRITTO_API_BASE_URL=http://localhost:8000
+```
 
-Matritto is educational support only, not production medical software or a medical device.
+Do not commit real `.env` files, local databases, exports, logs, keys, or credentials.
 
-## Deeper Docs
+---
 
-- [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
-- [Recruiter demo script](docs/RECRUITER_DEMO_SCRIPT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [API spec](docs/API_SPEC.md)
-- [RAG system design](docs/RAG_SYSTEM_DESIGN.md)
-- [LLM provider design](docs/LLM_PROVIDER_DESIGN.md)
-- [Ollama local provider experiment](docs/OLLAMA_LOCAL_PROVIDER_EXPERIMENT.md)
-- [Answer quality roadmap](docs/ANSWER_QUALITY_ROADMAP.md)
-- [Observability and evaluation](docs/OBSERVABILITY_AND_EVALUATION.md)
-- [Safety and medical boundaries](docs/SAFETY_AND_MEDICAL_BOUNDARIES.md)
-- [Privacy-first architecture](docs/PRIVACY_FIRST_ARCHITECTURE.md)
-- [Auth/security design](docs/AUTH_SECURITY_DESIGN.md)
-- [Threat model](docs/THREAT_MODEL.md)
-- [Docker deployment guide](docs/DEPLOYMENT_DOCKER.md)
-- [CI/CD](docs/CI_CD.md)
-- [Azure deployment plan](docs/AZURE_DEPLOYMENT_PLAN.md)
-- [Hosted demo decision](docs/HOSTED_DEMO_DECISION.md)
-- [Azure architecture](docs/AZURE_ARCHITECTURE.md)
-- [Azure cost and risk notes](docs/AZURE_COST_AND_RISK_NOTES.md)
-- [Environment and secrets](docs/ENVIRONMENT_AND_SECRETS.md)
-- [GitHub release checklist](docs/GITHUB_RELEASE_CHECKLIST.md)
-- [GitHub first push guide](docs/GITHUB_FIRST_PUSH_GUIDE.md)
-- [GitHub repository metadata](docs/GITHUB_REPO_METADATA.md)
-- [License and content notes](docs/LICENSE_AND_CONTENT_NOTES.md)
-- [LinkedIn project post draft](docs/LINKEDIN_PROJECT_POST_DRAFT.md)
+## Repository Notes
+
+The public repository intentionally keeps the project focused on implementation, tests, and reproducible local review.
+
+Internal planning reports, draft prompts, private audit notes, and generated screenshots are not required for the public repository. The README and source code are the primary public-facing portfolio materials.
+
+---
 
 ## Limitations
 
-- Not production-ready.
-- No real authentication or verified identity provider.
-- No paid/cloud LLM.
-- Optional local Ollama experiment is off by default.
-- No vector database.
-- No clinician-reviewed production content.
-- No production cloud deployment.
-- No production secret management, monitoring, backup, retention, or audit governance.
-- SQLite is the default local/demo database; PostgreSQL is optional local readiness scaffolding.
-- Deterministic evaluations are regression checks, not proof of clinical correctness.
-- The web demo uses fictional pre-filled values and must not be used with real health data.
+Matritto is not production-ready.
+
+Current limitations:
+
+* No real authentication or verified identity provider.
+* No clinician-reviewed production content.
+* No production cloud deployment.
+* No production monitoring, backup, retention, or audit governance.
+* No production secret management.
+* No vector database.
+* Optional local Ollama integration is off by default.
+* Source summaries are development paraphrases and require content, license, safety, and clinical review before production use.
+* The NLP classifier and validator are English-first and prototype-level.
+* Evaluation results are deterministic regression checks, not clinical validation.
+* The web demo uses fictional data and must not be used with real health information.
+
+---
+
+## License
+
+Repository code is licensed under the MIT License.
+
+Matritto is educational support only and is not production medical software or a medical device.
