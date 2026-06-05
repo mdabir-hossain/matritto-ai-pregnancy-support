@@ -347,6 +347,57 @@ textarea {
   padding: 9px 11px;
 }
 
+.follow-up-card {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  border: 1px solid #d9c98f;
+  border-left: 4px solid #b37b00;
+  border-radius: 6px;
+  background: #fff9ea;
+  padding: 12px 14px;
+}
+
+.follow-up-card h4,
+.follow-up-card ol {
+  margin: 0;
+}
+
+.follow-up-card h4 {
+  color: #4f3700;
+}
+
+.follow-up-card div > span {
+  display: inline-block;
+  margin-bottom: 4px;
+  color: #6f4b00;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: capitalize;
+}
+
+.follow-up-card ol {
+  padding-left: 1.25rem;
+  color: #3d3320;
+  font-weight: 700;
+}
+
+.follow-up-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.follow-up-chip-row span {
+  border: 1px solid #d9c98f;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #4f3700;
+  font-size: 0.86rem;
+  font-weight: 800;
+  padding: 0.28rem 0.62rem;
+}
+
 .simple-explainer {
   margin-top: 14px;
   border: 1px solid #cad6d2;

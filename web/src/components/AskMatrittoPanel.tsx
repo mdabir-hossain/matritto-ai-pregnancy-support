@@ -51,8 +51,9 @@ export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVi
     try {
       await saveTimelineItem({
         user_id: context.user_id,
-        stage: 'pregnancy',
+        stage: result.journey_stage ?? 'pregnancy',
         pregnancy_week: parsePregnancyWeek(result.user_stage),
+        baby_age: result.baby_age_months !== null && result.baby_age_months !== undefined ? `${result.baby_age_months} months` : null,
         country: result.country,
         concern: message,
         risk_level: result.risk_level,
@@ -166,6 +167,8 @@ export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVi
               <div className="answer-meta-row" aria-label="Answer metadata">
                 <span>{result.safety_route}</span>
                 <span>{result.answer_style}</span>
+                {result.answer_permission_level ? <span>{result.answer_permission_level}</span> : null}
+                {result.follow_up_mode ? <span>{result.follow_up_mode}</span> : null}
                 <span>{result.generation_provider}{result.llm_fallback_used ? ' fallback' : ''}</span>
               </div>
             </div>
@@ -174,12 +177,12 @@ export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVi
               <SectionList title="What not to do" items={result.what_not_to_do.length ? result.what_not_to_do : result.sections.what_not_to_do} urgent={result.risk_level === 'red'} />
               <SectionList title="Tell your care team" items={result.what_to_tell_care_team.length ? result.what_to_tell_care_team : result.sections.what_to_tell_care_team} />
             </div>
+            <FollowUpQuestionsCard result={result} />
             <div className="answer-section-grid answer-section-grid-secondary">
               <SectionList title="When to get help" items={result.when_to_get_help.length ? result.when_to_get_help : result.sections.when_to_get_help} />
               <SectionList title="Questions to ask" items={result.questions_to_ask.length ? result.questions_to_ask : result.sections.questions_for_doctor} />
               <SectionList title="Why this matters" items={result.why_this_matters.length ? result.why_this_matters : result.sections.what_this_may_mean} />
               <SectionList title="If safe today" items={result.self_care_if_safe.length ? result.self_care_if_safe : result.sections.self_care_if_safe} />
-              <SectionList title="Follow-up questions" items={result.follow_up_questions.length ? result.follow_up_questions : result.sections.follow_up_questions} />
             </div>
             {result.practical_next_step ? <p className="next-step">{result.practical_next_step}</p> : null}
             {result.timeline_suggestion || result.visit_prep_suggestion ? (
@@ -231,6 +234,32 @@ export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVi
           </div>
         </>
       ) : null}
+    </section>
+  );
+}
+
+function FollowUpQuestionsCard({ result }: { result: ChatResponse }) {
+  const questions = result.clarification_questions?.length
+    ? result.clarification_questions
+    : result.needs_follow_up
+      ? result.follow_up_questions.length ? result.follow_up_questions : result.sections.follow_up_questions
+      : [];
+  if (!questions.length) {
+    return null;
+  }
+  const chips = ['Pregnant', 'After birth', 'Newborn/baby', 'Not sure', 'Mild', 'Moderate', 'Severe', "I don't know"];
+  return (
+    <section className="follow-up-card" aria-labelledby="follow-up-title">
+      <div>
+        <span>{result.follow_up_mode ?? 'answer_then_ask'}</span>
+        <h4 id="follow-up-title">Help Matritto guide you better</h4>
+      </div>
+      <ol>
+        {questions.map((question) => <li key={question}>{question}</li>)}
+      </ol>
+      <div className="follow-up-chip-row" aria-label="Suggested clarification choices">
+        {chips.map((chip) => <span key={chip}>{chip}</span>)}
+      </div>
     </section>
   );
 }

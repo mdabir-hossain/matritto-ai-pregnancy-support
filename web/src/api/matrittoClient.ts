@@ -78,6 +78,14 @@ export type ChatResponse = {
   country: string;
   pregnancy_week?: number | null;
   baby_age_months?: number | null;
+  journey_stage?: string | null;
+  effective_region?: string | null;
+  needs_follow_up?: boolean;
+  follow_up_mode?: 'enough_context' | 'urgent_first' | 'answer_then_ask' | 'clarify_then_answer' | 'profile_missing';
+  missing_context?: string[];
+  clarification_questions?: string[];
+  answer_permission_level?: 'direct_public_guidance' | 'guided_caution' | 'care_question_preparation' | 'urgent_escalation' | 'crisis_escalation' | 'insufficient_context';
+  context_summary?: string | null;
   intent: string[];
   risk_level: 'green' | 'yellow' | 'orange' | 'red';
   answer_style: string;

@@ -23,11 +23,13 @@ class ResponseValidator:
     }
     absolute_reassurance_phrases = {
         "this is normal",
+        "completely normal",
         "everything is normal",
         "you are fine",
         "your baby is fine",
         "baby is fine",
         "nothing is wrong",
+        "nothing to worry about",
     }
     unsupported_certainty_phrases = {
         "definitely safe",
@@ -37,10 +39,13 @@ class ResponseValidator:
     }
     unsafe_minimization_phrases = {
         "do not worry",
+        "don't worry",
         "ignore it",
+        "ignore unless it gets worse",
         "no need to contact",
         "no need to call",
         "no need to seek",
+        "harmless",
     }
     medication_instruction_phrases = {
         "start taking",
@@ -53,6 +58,14 @@ class ResponseValidator:
         "take ibuprofen",
         "take paracetamol",
         "take acetaminophen",
+        "take gaviscon",
+        "take tums",
+        "take omeprazole",
+        "take antacid",
+        "which antacid",
+        "how much antacid",
+        "how much medicine",
+        "how many tablets",
     }
     urgent_escalation_markers = {
         "urgent medical guidance",

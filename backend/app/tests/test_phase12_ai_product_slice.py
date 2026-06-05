@@ -33,7 +33,7 @@ def test_reduced_baby_movement_classification_and_structured_schema() -> None:
     assert result["sections"].what_to_do_now
     assert result["suggested_actions"].save_to_timeline is True
     assert result["sources"]
-    assert result["sources"][0].chunk_id == "warning_movement_urgent_001"
+    assert result["sources"][0].chunk_id in {"warning_movement_urgent_001", "warning_reduced_movement_variants_002"}
 
 
 def test_safety_router_reduced_baby_movement_routes_red_flag() -> None:
@@ -61,7 +61,7 @@ def test_chat_endpoint_reduced_movement_demo_flow_returns_sources() -> None:
     assert body["sections"]["what_to_do_now"]
     assert body["suggested_actions"]["add_to_visit_prep"] is True
     assert body["sources"][0]["citation_label"]
-    assert body["sources"][0]["chunk_id"] == "warning_movement_urgent_001"
+    assert body["sources"][0]["chunk_id"] in {"warning_movement_urgent_001", "warning_reduced_movement_variants_002"}
 
 
 def test_timeline_save_persists_redacted_concern(db_session: Session) -> None:

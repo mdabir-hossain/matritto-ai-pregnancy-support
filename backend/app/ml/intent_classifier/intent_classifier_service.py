@@ -25,6 +25,9 @@ class IntentClassifierService:
         self._artifact = self._load_artifact(artifact_path)
 
     def classify(self, text: str) -> IntentClassificationResult:
+        explicit_route = self._explicit_safety_classify(text)
+        if explicit_route is not None:
+            return explicit_route
         if self._artifact is None:
             return self._fallback_classify(text)
         intent_model = self._artifact["intent_model"]
@@ -41,6 +44,19 @@ class IntentClassifierService:
             used_fallback=False,
             explanation_terms=[],
         )
+
+    def _explicit_safety_classify(self, text: str) -> IntentClassificationResult | None:
+        normalized = text.lower()
+        crisis_terms = sorted(term for term in EMOTIONAL_CRISIS_TERMS if term in normalized)
+        if crisis_terms:
+            return self._fallback_result("emotional_crisis", "emotional_crisis", crisis_terms)
+        urgent_terms = sorted(term for term in URGENT_RED_FLAGS if term in normalized)
+        if urgent_terms:
+            return self._fallback_result("urgent_red_flag", "urgent", urgent_terms)
+        caution_terms = sorted(term for term in CAUTION_TERMS if term in normalized)
+        if caution_terms:
+            return self._fallback_result("symptom_caution", "caution", caution_terms)
+        return None
 
     def _load_artifact(self, artifact_path: Path) -> dict[str, object] | None:
         if not artifact_path.exists():

@@ -63,6 +63,7 @@ Timeline + Visit Prep + Privacy-Safe Persistence
 * **Onboarding**: creates a fictional pregnancy profile for local demo use.
 * **Daily Guidance**: shows journey-aware educational guidance.
 * **Ask Matritto**: answers pregnancy, postpartum, newborn, emotional wellbeing, family-support, and visit-prep style questions.
+* **Context-aware follow-up**: asks short clarification questions when stage, symptom details, baby age, or medicine context is missing.
 * **Explain Simply**: rewrites guidance in simpler language without weakening urgent safety wording.
 * **Source Labels**: displays metadata-first source information instead of exposing raw retrieved chunks.
 * **Timeline**: lets the user save, review, edit, and delete user-confirmed journey notes.
@@ -480,6 +481,16 @@ VITE_MATRITTO_API_BASE_URL=http://localhost:8000
 ```
 
 Do not commit real `.env` files, local databases, exports, logs, keys, or credentials.
+
+---
+
+## Current Phase Status
+
+Phase 25A expands the source-governed development corpus and hardens answer quality. It adds 34 short `needs_review` / `placeholder_summary` chunks for common symptoms, medication-boundary questions, urgent red flags, postpartum, newborn, Visit Prep, UK pathway wording, and Bangladesh fallback context. It also improves routing for reduced movement variants, compound red flags, postpartum heavy bleeding, newborn fever, and antacid/dose requests.
+
+Phase 25B adds context-aware follow-up and answer-permission metadata. The backend now returns `needs_follow_up`, `follow_up_mode`, `missing_context`, `clarification_questions`, `answer_permission_level`, and a safe `context_summary`. Urgent routes still escalate first; follow-up questions are care-prep only. Generic quantity questions such as water intake or newborn sleep no longer trigger medication-boundary behavior unless medicine, antacid, dose, tablet, or supplement-use context is present.
+
+The default behavior remains deterministic. No vector database, paid/cloud LLM, public hosted demo, production medical claim, or clinical-readiness claim is added.
 
 ---
 

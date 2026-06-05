@@ -6,6 +6,21 @@ from pydantic import BaseModel
 from app.schemas.common import SafetyRouteName, SourceLabel
 
 RiskLevel = Literal["green", "yellow", "orange", "red"]
+FollowUpMode = Literal[
+    "enough_context",
+    "urgent_first",
+    "answer_then_ask",
+    "clarify_then_answer",
+    "profile_missing",
+]
+AnswerPermissionLevel = Literal[
+    "direct_public_guidance",
+    "guided_caution",
+    "care_question_preparation",
+    "urgent_escalation",
+    "crisis_escalation",
+    "insufficient_context",
+]
 
 
 class ChatRequest(BaseModel):
@@ -49,6 +64,14 @@ class ChatAnswer(BaseModel):
     country: str
     pregnancy_week: int | None = None
     baby_age_months: int | None = None
+    journey_stage: str | None = None
+    effective_region: str | None = None
+    needs_follow_up: bool = False
+    follow_up_mode: FollowUpMode = "enough_context"
+    missing_context: list[str] = []
+    clarification_questions: list[str] = []
+    answer_permission_level: AnswerPermissionLevel = "direct_public_guidance"
+    context_summary: str | None = None
     intent: list[str]
     risk_level: RiskLevel
     answer_style: str = "structured"

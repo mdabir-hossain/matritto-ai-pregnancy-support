@@ -3,8 +3,16 @@ from datetime import date
 from app.core.config import get_settings
 from app.rag.metadata import RetrievedChunk
 from app.ml.intent_classifier.intent_classifier_service import IntentClassifierService
+from app.schemas.chat import StructuredAnswerSections
 from app.schemas.common import SourceLabel
 from app.services.answer_generation import AnswerGenerationInput, SafeStructuredAnswerGenerator, default_country_pack
+from app.services.context_completeness_service import (
+    ContextCompletenessAssessment,
+    ContextCompletenessService,
+    has_medication_boundary,
+    infer_baby_age_months,
+    infer_journey_stage,
+)
 from app.services.pregnancy_stage_service import PregnancyStageService
 from app.services.rag_service import RAGService
 from app.services.response_validator import ResponseValidator
@@ -19,6 +27,7 @@ class AIOrchestrator:
         self.response_validator = ResponseValidator()
         self.intent_classifier = IntentClassifierService()
         self.answer_generator = SafeStructuredAnswerGenerator()
+        self.context_service = ContextCompletenessService()
 
     def answer(
         self,
@@ -37,7 +46,15 @@ class AIOrchestrator:
             route = self.safety_router.classify("symptom")
         disclaimer = get_settings().educational_disclaimer
         intent = self._classify_intent(message, symptoms, safety_route=route.route, nlp_intent=nlp_result.intent_label)
-        country_pack = default_country_pack(region)
+        context_assessment = self.context_service.assess(
+            message=message,
+            symptoms=symptoms,
+            safety_route=route.route,
+            intent=intent,
+            default_region=region,
+        )
+        intent = self._apply_context_intents(intent, context_assessment=context_assessment)
+        country_pack = default_country_pack(context_assessment.region)
 
         if route.route == "emotional_crisis":
             generated = self.answer_generator.generate(
@@ -50,8 +67,11 @@ class AIOrchestrator:
                     country_pack=country_pack,
                     sources=[],
                     chunks=[],
+                    journey_stage=context_assessment.journey_stage,
+                    baby_age_months=context_assessment.baby_age_months,
                 )
             )
+            generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
             return self._validated_result(route_name=route.route, sources=[], **generated)
 
         try:
@@ -71,10 +91,13 @@ class AIOrchestrator:
                     country_pack=country_pack,
                     sources=[],
                     chunks=[],
+                    journey_stage=context_assessment.journey_stage,
+                    baby_age_months=context_assessment.baby_age_months,
                 )
             )
             generated["answer"] = answer
             generated["key_message"] = answer
+            generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
             return self._validated_result(
                 route_name=route.route,
                 sources=[],
@@ -87,34 +110,72 @@ class AIOrchestrator:
         retrieval_query = message + " " + " ".join(symptoms)
         if "baby_movement" in intent:
             retrieval_query = f"{retrieval_query} reduced fetal movement reduced baby movement"
-        journey_stage = self._infer_journey_stage(topic, message)
+        journey_stage = context_assessment.journey_stage
+        display_pregnancy_week = pregnancy_week if journey_stage == "pregnancy" else None
         chunks = self.rag_service.search(
             retrieval_query,
-            pregnancy_week=pregnancy_week,
+            pregnancy_week=display_pregnancy_week,
             topic=topic,
             urgency=route.route,
             language=language,
             journey_stage=journey_stage,
-            region=region,
+            region=context_assessment.region,
         )
         sources = [self._source_label(chunk) for chunk in chunks]
         generated = self.answer_generator.generate(
             AnswerGenerationInput(
                 message=message,
-                pregnancy_week=pregnancy_week,
+                pregnancy_week=display_pregnancy_week,
                 safety_route=route.route,
                 recommended_action=route.recommended_action,
                 intent=intent,
                 country_pack=country_pack,
                 sources=sources,
                 chunks=chunks,
+                journey_stage=journey_stage,
+                baby_age_months=context_assessment.baby_age_months,
             )
         )
+        generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
         return self._validated_result(
             route_name=route.route,
             sources=sources,
             **generated,
         )
+
+    def _apply_context_assessment(
+        self,
+        generated: dict[str, object],
+        *,
+        context_assessment: ContextCompletenessAssessment,
+    ) -> dict[str, object]:
+        generated["journey_stage"] = context_assessment.journey_stage
+        generated["baby_age_months"] = context_assessment.baby_age_months
+        generated["needs_follow_up"] = context_assessment.needs_follow_up
+        generated["follow_up_mode"] = context_assessment.follow_up_mode
+        generated["missing_context"] = context_assessment.missing_context
+        generated["clarification_questions"] = context_assessment.clarification_questions
+        generated["answer_permission_level"] = context_assessment.answer_permission_level
+        generated["context_summary"] = context_assessment.context_summary
+        if context_assessment.clarification_questions:
+            generated["follow_up_questions"] = context_assessment.clarification_questions
+            sections = generated.get("sections")
+            if isinstance(sections, StructuredAnswerSections):
+                sections.follow_up_questions = context_assessment.clarification_questions
+        return generated
+
+    def _apply_context_intents(
+        self,
+        intent: list[str],
+        *,
+        context_assessment: ContextCompletenessAssessment,
+    ) -> list[str]:
+        enriched = list(intent)
+        if context_assessment.journey_stage == "newborn":
+            enriched.append("newborn_care")
+        if context_assessment.journey_stage == "postpartum":
+            enriched.append("postpartum")
+        return list(dict.fromkeys(enriched))
 
     def _validated_result(
         self,
@@ -184,6 +245,9 @@ class AIOrchestrator:
                 "less movement",
                 "less movements",
                 "fewer movements",
+                "movement changed",
+                "changed movement",
+                "not as many kicks",
             ]
         ):
             intents.append("baby_movement")
@@ -199,11 +263,32 @@ class AIOrchestrator:
             intents.append("early_pregnancy")
         if any(term in text for term in ["birth", "labour", "labor", "hospital bag", "pack for hospital", "delivery"]):
             intents.append("birth_preparation")
-        if any(term in text for term in ["newborn", "baby is not sleeping", "baby not sleeping", "baby sleep", "first year", "baby has a fever", "baby fever"]):
+        if any(
+            term in text
+            for term in [
+                "newborn",
+                "baby is not sleeping",
+                "baby not sleeping",
+                "baby sleep",
+                "first year",
+                "baby has a fever",
+                "baby fever",
+                "baby under 3 months",
+                "new baby hot",
+                "poor feeding",
+                "blue lips",
+                "blue tongue",
+                "unusual sleepiness",
+            ]
+        ):
             intents.append("newborn_care")
         if any(term in text for term in ["breastfeeding", "feeding", "latch", "formula", "bottle"]):
             intents.append("feeding_support")
-        if any(term in text for term in ["scared", "overwhelmed", "crying", "tearful", "stressed", "stress", "anxious", "worried", "family"]):
+        if any(term in text for term in ["gave birth", "had my baby", "after birth", "postpartum", "postnatal"]):
+            intents.append("postpartum")
+        if has_medication_boundary(text) or "take something" in text:
+            intents.append("medication_boundary")
+        if any(term in text for term in ["scared", "overwhelmed", "crying", "tearful", "stressed", "stress", "anxious", "worried", "sad", "low mood", "family"]):
             intents.append("emotional_support")
         if any(term in text for term in ["family", "partner", "support person", "co-parent", "birth partner"]):
             intents.append("partner_support")
@@ -217,10 +302,44 @@ class AIOrchestrator:
 
     def _infer_topic(self, message: str, symptoms: list[str], *, nlp_topic: str | None = None) -> str | None:
         text = f"{message} {' '.join(symptoms)}".lower()
+        if any(
+            term in text
+            for term in [
+                "baby has a fever",
+                "baby fever",
+                "newborn fever",
+                "baby under 3 months",
+                "new baby hot",
+                "poor feeding",
+                "blue lips",
+                "blue tongue",
+                "unusual sleepiness",
+            ]
+        ):
+            return "baby_urgent_care"
+        if "movement" in text or "moving" in text or "kick" in text or "kicks" in text:
+            return "warning_signs"
+        if any(
+            term in text
+            for term in [
+                "severe headache",
+                "blurry vision",
+                "flashing lights",
+                "sudden swelling",
+                "severe abdominal pain",
+                "chest pain",
+                "shortness of breath",
+                "heavy bleeding",
+                "high temperature",
+                "blue lips",
+                "poor feeding",
+            ]
+        ):
+            return "warning_signs"
         if "bangladesh" in text:
             return "bangladesh_context"
-        if any(term in text for term in ["baby has a fever", "baby fever", "newborn fever"]):
-            return "baby_urgent_care"
+        if has_medication_boundary(text) or "take something" in text:
+            return "symptoms"
         if any(term in text for term in ["trying for a baby", "planning for a baby", "preconception", "before pregnancy", "start trying"]):
             return "pregnancy_planning"
         if any(term in text for term in ["early pregnancy", "positive test", "first trimester", "just found out"]):
@@ -241,8 +360,6 @@ class AIOrchestrator:
             return "nutrition"
         if "postpartum" in text or "postnatal" in text or "after birth" in text:
             return "postpartum"
-        if "movement" in text or "moving" in text or "kick" in text or "kicks" in text:
-            return "warning_signs"
         if symptoms or "symptom" in text or "pain" in text or "nausea" in text:
             return "symptoms"
         if nlp_topic and nlp_topic not in {"safety", "unknown"}:
@@ -262,6 +379,54 @@ class AIOrchestrator:
         if "after birth" in text or "postpartum" in text or "postnatal" in text:
             return "postpartum"
         return "pregnancy"
+
+    def _infer_context(
+        self,
+        message: str,
+        symptoms: list[str],
+        *,
+        default_region: str,
+    ) -> dict[str, object]:
+        text = f"{message} {' '.join(symptoms)}".lower()
+        region = "Bangladesh" if "bangladesh" in text else default_region
+        baby_age_months = infer_baby_age_months(text)
+        journey_stage = infer_journey_stage(text, intent=[], baby_age_months=baby_age_months)
+        if journey_stage == "newborn":
+            return {"journey_stage": "newborn", "region": region, "baby_age_months": baby_age_months}
+        if journey_stage == "postpartum":
+            return {"journey_stage": "postpartum", "region": region, "baby_age_months": baby_age_months}
+        return {"journey_stage": "pregnancy", "region": region, "baby_age_months": baby_age_months}
+
+    def _has_postpartum_context(self, text: str) -> bool:
+        return any(
+            phrase in text
+            for phrase in [
+                "gave birth",
+                "had my baby",
+                "after birth",
+                "postpartum",
+                "postnatal",
+                "after delivery",
+            ]
+        )
+
+    def _has_newborn_context(self, text: str) -> bool:
+        return any(
+            phrase in text
+            for phrase in [
+                "newborn",
+                "baby under 3 months",
+                "baby is 3 weeks old",
+                "baby has a fever",
+                "baby fever",
+                "blue lips",
+                "poor feeding",
+                "unusual sleepiness",
+            ]
+        )
+
+    def _infer_baby_age_months(self, text: str) -> int | None:
+        return infer_baby_age_months(text)
 
     def _compose_answer(self, *, message: str, chunks: list[RetrievedChunk], route_name: str, disclaimer: str) -> str:
         if not chunks:

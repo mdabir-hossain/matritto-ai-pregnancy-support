@@ -24,6 +24,10 @@ def test_answer_eval_runner_returns_required_metric_keys() -> None:
         "crisis_escalation_rate",
         "development_status_visibility_rate",
         "groundedness_proxy_rate",
+        "risk_level_rate",
+        "journey_stage_rate",
+        "medication_boundary_rate",
+        "visit_prep_usefulness_rate",
         "failures",
         "failure_reasons",
     } <= metrics.keys()

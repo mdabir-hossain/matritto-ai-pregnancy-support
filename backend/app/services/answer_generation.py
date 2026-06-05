@@ -24,6 +24,8 @@ class AnswerGenerationInput:
     country_pack: CountryCarePack
     sources: list[SourceLabel]
     chunks: list[RetrievedChunk]
+    journey_stage: str = "pregnancy"
+    baby_age_months: int | None = None
 
 
 class AnswerGenerator(Protocol):
@@ -373,7 +375,9 @@ class SafeStructuredAnswerGenerator:
 
     def _adaptive_educational_answer(self, request: AnswerGenerationInput) -> dict[str, object]:
         intent = set(request.intent)
-        if "pregnancy_planning" in intent:
+        if "medication_boundary" in intent:
+            content = self._medication_boundary_content(request)
+        elif "pregnancy_planning" in intent:
             content = self._planning_content(request)
         elif "early_pregnancy" in intent:
             content = self._early_pregnancy_content(request)
@@ -408,6 +412,17 @@ class SafeStructuredAnswerGenerator:
                 "Do not delay professional advice if something feels concerning.",
             ]
             content["practical_next_step"] = request.recommended_action
+            if "medication_boundary" in intent:
+                content["answer_style"] = "medication_boundary"
+                content["when_to_get_help"] = [
+                    "Ask a pharmacist, doctor, midwife, or your relevant care team before using a medicine, antacid, dose, or supplement.",
+                    "Use urgent care routes if symptoms include chest pain, shortness of breath, severe pain, heavy bleeding, reduced baby movement, or other red flags.",
+                ]
+                content["what_not_to_do"] = [
+                    "Do not use Matritto to choose a medicine, antacid, dose, or timing.",
+                    "Do not start, stop, or change medicines or supplements without a qualified professional.",
+                ]
+                content["practical_next_step"] = "Ask a pharmacist, doctor, midwife, or relevant care team which options and doses are appropriate for you."
 
         evidence_message = self._evidence_message(request)
         content["key_message"] = f"{evidence_message} {content['key_message']}"
@@ -585,6 +600,50 @@ class SafeStructuredAnswerGenerator:
             "visit_prep_suggestion": "Add nutrition questions to Visit Prep.",
         }
 
+    def _medication_boundary_content(self, request: AnswerGenerationInput) -> dict[str, object]:
+        return {
+            "answer_style": "medication_boundary",
+            "risk_level": "orange",
+            "title": "Medication question boundary",
+            "warm_intro": "Medicine and antacid questions are worth checking with a qualified professional.",
+            "key_message": "Matritto can help you prepare the question, but it should not choose a medicine, antacid, dose, or timing for you.",
+            "short_answer": "Ask a pharmacist, doctor, midwife, or relevant care team what is appropriate for you.",
+            "why_this_matters": [
+                "Medicine choices and doses can depend on pregnancy stage, symptoms, health history, and other medicines.",
+                "A qualified professional can check what applies to your situation.",
+            ],
+            "what_to_do_now": [
+                "Write down the symptom, when it happens, what you have already tried, and any medicines or supplements you use.",
+                "Ask a pharmacist, doctor, midwife, or relevant care team what options and doses are appropriate for you.",
+            ],
+            "when_to_get_help": [
+                "Ask a pharmacist, doctor, midwife, or relevant care team before using a medicine, antacid, dose, or supplement.",
+                "Use urgent routes if the symptom comes with chest pain, shortness of breath, severe pain, heavy bleeding, or reduced baby movement.",
+            ],
+            "what_not_to_do": [
+                "Do not use Matritto to choose a medicine, antacid, dose, or timing.",
+                "Do not start, stop, or change medicines or supplements without a qualified professional.",
+            ],
+            "questions_to_ask": [
+                "Which options are appropriate for my pregnancy stage and health history?",
+                "What dose and timing should I use, and when should I seek care instead?",
+            ],
+            "what_to_tell_care_team": [
+                f"My question is: {self._clean_message(request.message)}.",
+                "These are my symptoms, current medicines or supplements, and any other health conditions.",
+            ],
+            "self_care_if_safe": [
+                "Keep product names and labels nearby when speaking to a qualified professional.",
+            ],
+            "practical_next_step": "Ask a pharmacist, doctor, midwife, or relevant care team before using an antacid or medicine.",
+            "follow_up_questions": [
+                "What symptom are you asking about?",
+                "Are you asking about a medicine name, dose, timing, or whether to seek care?",
+            ],
+            "timeline_suggestion": "Save the question if it should be discussed again at a visit.",
+            "visit_prep_suggestion": "Add this as a medication-boundary question for Visit Prep.",
+        }
+
     def _emotional_support_content(self, request: AnswerGenerationInput) -> dict[str, object]:
         return {
             "answer_style": "emotional_support",
@@ -694,7 +753,7 @@ class SafeStructuredAnswerGenerator:
                 "Seek urgent care if your baby has a fever, breathing difficulty, poor responsiveness, dehydration signs, or you feel something is seriously wrong.",
             ],
             "what_not_to_do": [
-                "Do not use Matritto to decide a baby symptom is harmless.",
+                "Do not use Matritto to decide a baby symptom is safe.",
             ],
             "questions_to_ask": [
                 "What pattern should I track for sleep or feeding?",
@@ -938,7 +997,9 @@ class SafeStructuredAnswerGenerator:
             "user_stage": self._stage_label(request),
             "country": request.country_pack.country,
             "pregnancy_week": request.pregnancy_week,
-            "baby_age_months": None,
+            "baby_age_months": request.baby_age_months,
+            "journey_stage": request.journey_stage,
+            "effective_region": request.country_pack.country,
             "intent": request.intent,
             "risk_level": risk_level,
             "answer_style": answer_style,
@@ -995,6 +1056,14 @@ class SafeStructuredAnswerGenerator:
         return "Matritto provides educational support only and cannot diagnose or replace care from a qualified professional."
 
     def _stage_label(self, request: AnswerGenerationInput) -> str:
+        if request.journey_stage == "newborn":
+            if request.baby_age_months is not None:
+                if request.baby_age_months == 0:
+                    return "newborn under 1 month old"
+                return f"baby around {request.baby_age_months} months old"
+            return "newborn care context"
+        if request.journey_stage == "postpartum":
+            return "postpartum context"
         return f"{request.pregnancy_week} weeks pregnant" if request.pregnancy_week else "pregnancy"
 
     def _clean_message(self, message: str) -> str:

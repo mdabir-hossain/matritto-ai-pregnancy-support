@@ -357,6 +357,27 @@
     "next_review_due_at": null
   },
   {
+    "source_id": "nhs-common-pregnancy-problems",
+    "title": "NHS common health problems in pregnancy",
+    "source_type": "public_health_guidance",
+    "evidence_level": "public_health",
+    "journey_stage": "pregnancy",
+    "topic": "symptoms",
+    "urgency": "caution",
+    "language": "en",
+    "region": "UK",
+    "citation_url": "https://www.nhs.uk/pregnancy/related-conditions/common-symptoms/",
+    "citation_label": "NHS, Common health problems in pregnancy",
+    "publisher": "NHS",
+    "publication_year": null,
+    "reviewed_status": "needs_review",
+    "content_status": "placeholder_summary",
+    "license_notes": "Metadata and link only. Do not copy NHS page text into seed content without reuse review.",
+    "usage_notes": "Candidate source for short development paraphrases about common pregnancy symptoms and care-team questions.",
+    "last_reviewed_at": null,
+    "next_review_due_at": null
+  },
+  {
     "source_id": "retired-seed-week-guidance-v0",
     "title": "Retired development week guidance placeholder",
     "source_type": "matritto_development_placeholder",
