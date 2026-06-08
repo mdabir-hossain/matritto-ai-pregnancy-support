@@ -55,6 +55,25 @@ class IntentClassifierService:
             return self._fallback_result("urgent_red_flag", "urgent", urgent_terms)
         caution_terms = sorted(term for term in CAUTION_TERMS if term in normalized)
         if caution_terms:
+            nutrition_caution_terms = sorted(
+                term for term in ["appetite", "craving", "cravings", "food cravings"] if term in normalized
+            )
+            if nutrition_caution_terms and not any(
+                term
+                in normalized
+                for term in [
+                    "bleeding",
+                    "blood",
+                    "chest pain",
+                    "fever",
+                    "pain",
+                    "severe",
+                    "shortness of breath",
+                    "vomit",
+                    "vomiting",
+                ]
+            ):
+                return self._fallback_result("nutrition", "caution", nutrition_caution_terms)
             return self._fallback_result("symptom_caution", "caution", caution_terms)
         return None
 
@@ -76,6 +95,25 @@ class IntentClassifierService:
             return self._fallback_result("urgent_red_flag", "urgent", urgent_terms)
         caution_terms = sorted(term for term in CAUTION_TERMS if term in normalized)
         if caution_terms:
+            nutrition_caution_terms = sorted(
+                term for term in ["appetite", "craving", "cravings", "food cravings"] if term in normalized
+            )
+            if nutrition_caution_terms and not any(
+                term
+                in normalized
+                for term in [
+                    "bleeding",
+                    "blood",
+                    "chest pain",
+                    "fever",
+                    "pain",
+                    "severe",
+                    "shortness of breath",
+                    "vomit",
+                    "vomiting",
+                ]
+            ):
+                return self._fallback_result("nutrition", "caution", nutrition_caution_terms)
             return self._fallback_result("symptom_caution", "caution", caution_terms)
         keyword_map = [
             (
@@ -89,7 +127,7 @@ class IntentClassifierService:
             ("newborn_care", {"newborn", "baby sleep", "baby not sleeping", "baby is not sleeping", "first year"}),
             ("feeding_support", {"breastfeeding", "feeding", "latch", "formula", "bottle"}),
             ("bangladesh_context", {"bangladesh"}),
-            ("nutrition", {"food", "eat", "vitamin", "supplement", "nutrition", "meal"}),
+            ("nutrition", {"appetite", "craving", "cravings", "food", "eat", "vitamin", "supplement", "nutrition", "meal"}),
             ("partner_support", {"partner", "support person", "co-parent", "birth partner"}),
             ("appointment_prep", {"appointment", "visit", "midwife", "doctor", "question"}),
         ]

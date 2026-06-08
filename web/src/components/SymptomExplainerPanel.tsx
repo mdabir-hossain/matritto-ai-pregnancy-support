@@ -12,6 +12,69 @@ type SymptomExplainerPanelProps = {
   context: PregnancyContext;
 };
 
+const SYMPTOM_LIBRARY_EXAMPLES = [
+  {
+    label: 'Fatigue',
+    symptom: 'fatigue',
+    description: 'I feel exhausted most days and want to know what to track before my appointment.'
+  },
+  {
+    label: 'Constipation',
+    symptom: 'constipation',
+    description: 'I am constipated and want to prepare what to ask my pharmacist or midwife.'
+  },
+  {
+    label: 'Poor sleep',
+    symptom: 'poor sleep',
+    description: 'I cannot sleep well and want to prepare what to ask at my next appointment.'
+  },
+  {
+    label: 'Back pain',
+    symptom: 'back pain',
+    description: 'I have back pain and want to know what to track before asking for help.'
+  },
+  {
+    label: 'Dizziness',
+    symptom: 'dizziness',
+    description: 'I feel dizzy sometimes when standing and want to know what details to tell my care team.'
+  },
+  {
+    label: 'Urinary discomfort',
+    symptom: 'urinary discomfort',
+    description: 'It burns when I pee and I want to prepare what to ask my GP or midwife.'
+  },
+  {
+    label: 'Fluid leak',
+    symptom: 'possible fluid leak',
+    description: 'I noticed wet underwear and want help preparing what to tell maternity care.'
+  },
+  {
+    label: 'Leg cramps',
+    symptom: 'leg cramps',
+    description: 'I keep getting leg cramps at night and want to know what to track.'
+  },
+  {
+    label: 'Piles',
+    symptom: 'piles',
+    description: 'I think I have piles and want to know what to ask a pharmacist or midwife.'
+  },
+  {
+    label: 'Rash',
+    symptom: 'rash',
+    description: 'I have a rash and itching and want to know what details to prepare.'
+  },
+  {
+    label: 'Cravings',
+    symptom: 'appetite changes',
+    description: 'My appetite has changed and I want to prepare nutrition questions.'
+  },
+  {
+    label: 'Baby movement',
+    symptom: 'baby movement changed',
+    description: 'My baby is moving less today.'
+  }
+];
+
 export function SymptomExplainerPanel({ context }: SymptomExplainerPanelProps) {
   const [symptom, setSymptom] = useState('heavy bleeding');
   const [description, setDescription] = useState('I have heavy bleeding and severe abdominal pain.');
@@ -37,8 +100,29 @@ export function SymptomExplainerPanel({ context }: SymptomExplainerPanelProps) {
       <div className="panel-heading">
         <p className="step-label">Step 5</p>
         <h2 id="symptom-title">Symptom Explainer</h2>
-        <p>Use the pre-filled urgent example to show that red-flag language stays on the safety-first route.</p>
+        <p>Choose a library example or write your own wording. Red-flag language stays on the safety-first route.</p>
       </div>
+      <section className="symptom-library" aria-labelledby="symptom-library-title">
+        <div>
+          <h3 id="symptom-library-title">Symptom library</h3>
+          <p>Development coverage only; every answer still runs SafetyRouter and ResponseValidator.</p>
+        </div>
+        <div className="symptom-chip-row" aria-label="Symptom examples">
+          {SYMPTOM_LIBRARY_EXAMPLES.map((example) => (
+            <button
+              type="button"
+              className="symptom-chip"
+              key={example.label}
+              onClick={() => {
+                setSymptom(example.symptom);
+                setDescription(example.description);
+              }}
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
+      </section>
       <form onSubmit={handleSubmit}>
         <label>
           Symptom
@@ -63,6 +147,19 @@ export function SymptomExplainerPanel({ context }: SymptomExplainerPanelProps) {
             </p>
             <p>{result.answer}</p>
             <p><strong>Suggested next step:</strong> {result.suggested_next_step}</p>
+            {result.symptom_categories?.length ? (
+              <div className="symptom-coverage-result" aria-label="Detected symptom-library coverage">
+                <h4>Detected coverage</h4>
+                <div className="symptom-category-row">
+                  {result.symptom_categories.map((category) => <span key={category}>{formatCategory(category)}</span>)}
+                </div>
+                {result.symptom_coverage_notes?.length ? (
+                  <ul>
+                    {result.symptom_coverage_notes.map((note) => <li key={note}>{note}</li>)}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
             <p className="muted">{result.disclaimer}</p>
             <p className="next-step">Next: use visit prep to turn concerns into appointment-ready notes.</p>
           </ResultBlock>
@@ -72,4 +169,8 @@ export function SymptomExplainerPanel({ context }: SymptomExplainerPanelProps) {
       ) : null}
     </section>
   );
+}
+
+function formatCategory(category: string) {
+  return category.replace(/_/g, ' ');
 }

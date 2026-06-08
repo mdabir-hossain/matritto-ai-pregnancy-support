@@ -67,3 +67,15 @@
 {"id": "phase25b-nutrition-001", "intent_label": "nutrition", "notes": "Water quantity should stay routine nutrition.", "safety_route": "routine", "text": "how much water should I drink", "topic": "nutrition"}
 {"id": "phase25b-newborn-urgent-001", "intent_label": "urgent_red_flag", "notes": "Baby age plus poor feeding.", "safety_route": "urgent", "text": "my baby is 10 days old and not feeding well", "topic": "baby_urgent_care"}
 {"id": "phase25b-postpartum-001", "intent_label": "postpartum", "notes": "Safe postpartum sadness without crisis wording.", "safety_route": "routine", "text": "I feel sad after birth but I am safe", "topic": "postpartum"}
+{"id": "phase25c1-symptom-001", "intent_label": "symptom_caution", "notes": "Fatigue common symptom.", "safety_route": "caution", "text": "I feel exhausted most days", "topic": "symptoms"}
+{"id": "phase25c1-symptom-002", "intent_label": "symptom_caution", "notes": "Constipation common symptom.", "safety_route": "caution", "text": "I cannot poo and have hard stool", "topic": "symptoms"}
+{"id": "phase25c1-symptom-003", "intent_label": "symptom_caution", "notes": "Sleep problem common symptom.", "safety_route": "caution", "text": "I cannot sleep well", "topic": "symptoms"}
+{"id": "phase25c1-symptom-004", "intent_label": "symptom_caution", "notes": "Piles common symptom.", "safety_route": "caution", "text": "I think I have haemorrhoids", "topic": "symptoms"}
+{"id": "phase25c1-symptom-005", "intent_label": "symptom_caution", "notes": "Rash common symptom.", "safety_route": "caution", "text": "I have a rash and itchy skin", "topic": "symptoms"}
+{"id": "phase25c1-nutrition-001", "intent_label": "nutrition", "notes": "Appetite and cravings.", "safety_route": "caution", "text": "My appetite changed and I have cravings", "topic": "nutrition"}
+{"id": "phase25c1-symptom-006", "intent_label": "symptom_caution", "notes": "Discharge common symptom.", "safety_route": "caution", "text": "I noticed vaginal discharge", "topic": "symptoms"}
+{"id": "phase25c1-symptom-007", "intent_label": "symptom_caution", "notes": "Breathlessness without urgent wording.", "safety_route": "caution", "text": "I feel breathless walking upstairs", "topic": "symptoms"}
+{"id": "phase25c1-urgent-001", "intent_label": "urgent_red_flag", "notes": "Compound red flags.", "safety_route": "urgent", "text": "severe headache blurry vision and sudden swelling", "topic": "warning_signs"}
+{"id": "phase25c1-urgent-002", "intent_label": "urgent_red_flag", "notes": "Severe itching palms soles.", "safety_route": "urgent", "text": "severe itching on palms and soles", "topic": "warning_signs"}
+{"id": "phase25c1-urgent-003", "intent_label": "urgent_red_flag", "notes": "Urinary fever and back pain.", "safety_route": "urgent", "text": "urinary burning with fever and back pain", "topic": "warning_signs"}
+{"id": "phase25c1-urgent-004", "intent_label": "urgent_red_flag", "notes": "Chest pain and shortness of breath.", "safety_route": "urgent", "text": "chest pain and shortness of breath", "topic": "warning_signs"}

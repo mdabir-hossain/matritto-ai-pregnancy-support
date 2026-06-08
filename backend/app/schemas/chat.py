@@ -72,6 +72,8 @@ class ChatAnswer(BaseModel):
     clarification_questions: list[str] = []
     answer_permission_level: AnswerPermissionLevel = "direct_public_guidance"
     context_summary: str | None = None
+    symptom_categories: list[str] = []
+    symptom_coverage_notes: list[str] = []
     intent: list[str]
     risk_level: RiskLevel
     answer_style: str = "structured"

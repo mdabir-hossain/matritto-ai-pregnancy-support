@@ -17,6 +17,7 @@ from app.services.pregnancy_stage_service import PregnancyStageService
 from app.services.rag_service import RAGService
 from app.services.response_validator import ResponseValidator
 from app.services.safety_router import SafetyRouter
+from app.services.symptom_library_service import SymptomLibraryService
 
 
 class AIOrchestrator:
@@ -28,6 +29,7 @@ class AIOrchestrator:
         self.intent_classifier = IntentClassifierService()
         self.answer_generator = SafeStructuredAnswerGenerator()
         self.context_service = ContextCompletenessService()
+        self.symptom_library = SymptomLibraryService()
 
     def answer(
         self,
@@ -40,12 +42,15 @@ class AIOrchestrator:
     ) -> dict[str, object]:
         symptoms = symptoms or []
         combined_text = " ".join([message, *symptoms])
+        symptom_categories = self.symptom_library.category_keys(combined_text)
+        symptom_coverage_notes = self.symptom_library.coverage_notes(combined_text)
         route = self.safety_router.classify(combined_text)
         nlp_result = self.intent_classifier.classify(combined_text)
         if route.route == "routine" and nlp_result.safety_route_prediction in {"urgent", "emotional_crisis"}:
             route = self.safety_router.classify("symptom")
         disclaimer = get_settings().educational_disclaimer
         intent = self._classify_intent(message, symptoms, safety_route=route.route, nlp_intent=nlp_result.intent_label)
+        intent = self._apply_symptom_library_intents(intent, symptom_categories=symptom_categories)
         context_assessment = self.context_service.assess(
             message=message,
             symptoms=symptoms,
@@ -72,6 +77,11 @@ class AIOrchestrator:
                 )
             )
             generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
+            generated = self._apply_symptom_library_fields(
+                generated,
+                symptom_categories=symptom_categories,
+                symptom_coverage_notes=symptom_coverage_notes,
+            )
             return self._validated_result(route_name=route.route, sources=[], **generated)
 
         try:
@@ -98,6 +108,11 @@ class AIOrchestrator:
             generated["answer"] = answer
             generated["key_message"] = answer
             generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
+            generated = self._apply_symptom_library_fields(
+                generated,
+                symptom_categories=symptom_categories,
+                symptom_coverage_notes=symptom_coverage_notes,
+            )
             return self._validated_result(
                 route_name=route.route,
                 sources=[],
@@ -108,6 +123,8 @@ class AIOrchestrator:
         if "baby_movement" in intent:
             topic = "warning_signs"
         retrieval_query = message + " " + " ".join(symptoms)
+        if symptom_categories:
+            retrieval_query = f"{retrieval_query} {' '.join(symptom_categories).replace('_', ' ')}"
         if "baby_movement" in intent:
             retrieval_query = f"{retrieval_query} reduced fetal movement reduced baby movement"
         journey_stage = context_assessment.journey_stage
@@ -137,6 +154,11 @@ class AIOrchestrator:
             )
         )
         generated = self._apply_context_assessment(generated, context_assessment=context_assessment)
+        generated = self._apply_symptom_library_fields(
+            generated,
+            symptom_categories=symptom_categories,
+            symptom_coverage_notes=symptom_coverage_notes,
+        )
         return self._validated_result(
             route_name=route.route,
             sources=sources,
@@ -163,6 +185,39 @@ class AIOrchestrator:
             if isinstance(sections, StructuredAnswerSections):
                 sections.follow_up_questions = context_assessment.clarification_questions
         return generated
+
+    def _apply_symptom_library_fields(
+        self,
+        generated: dict[str, object],
+        *,
+        symptom_categories: list[str],
+        symptom_coverage_notes: list[str],
+    ) -> dict[str, object]:
+        generated["symptom_categories"] = symptom_categories
+        generated["symptom_coverage_notes"] = symptom_coverage_notes
+        if symptom_coverage_notes and generated.get("answer_style") == "symptom_caution":
+            existing = generated.get("what_to_tell_care_team")
+            if isinstance(existing, list):
+                generated["what_to_tell_care_team"] = [
+                    *existing,
+                    "Symptom-library note: " + symptom_coverage_notes[0],
+                ]
+                sections = generated.get("sections")
+                if isinstance(sections, StructuredAnswerSections):
+                    sections.what_to_tell_care_team = generated["what_to_tell_care_team"]
+        return generated
+
+    def _apply_symptom_library_intents(
+        self,
+        intent: list[str],
+        *,
+        symptom_categories: list[str],
+    ) -> list[str]:
+        if not symptom_categories:
+            return intent
+        enriched = [*intent, "symptom_library"]
+        enriched.extend(f"symptom_{category}" for category in symptom_categories)
+        return list(dict.fromkeys(enriched))
 
     def _apply_context_intents(
         self,
@@ -247,6 +302,8 @@ class AIOrchestrator:
                 "fewer movements",
                 "movement changed",
                 "changed movement",
+                "moving differently",
+                "not moving like usual",
                 "not as many kicks",
             ]
         ):
@@ -286,6 +343,8 @@ class AIOrchestrator:
             intents.append("feeding_support")
         if any(term in text for term in ["gave birth", "had my baby", "after birth", "postpartum", "postnatal"]):
             intents.append("postpartum")
+        if any(term in text for term in ["food", "nutrition", "eat", "vitamin", "supplement", "appetite", "craving", "cravings", "water"]):
+            intents.append("nutrition")
         if has_medication_boundary(text) or "take something" in text:
             intents.append("medication_boundary")
         if any(term in text for term in ["scared", "overwhelmed", "crying", "tearful", "stressed", "stress", "anxious", "worried", "sad", "low mood", "family"]):
@@ -356,7 +415,17 @@ class AIOrchestrator:
             return "partner_support"
         if "appointment" in text or "visit" in text or "midwife" in text or "doctor" in text:
             return "appointment_prep"
-        if "food" in text or "nutrition" in text or "eat" in text or "vitamin" in text or "supplement" in text:
+        if (
+            "food" in text
+            or "nutrition" in text
+            or "eat" in text
+            or "vitamin" in text
+            or "supplement" in text
+            or "appetite" in text
+            or "craving" in text
+            or "cravings" in text
+            or "water" in text
+        ):
             return "nutrition"
         if "postpartum" in text or "postnatal" in text or "after birth" in text:
             return "postpartum"

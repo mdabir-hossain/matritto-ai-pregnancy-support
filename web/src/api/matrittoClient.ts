@@ -86,6 +86,8 @@ export type ChatResponse = {
   clarification_questions?: string[];
   answer_permission_level?: 'direct_public_guidance' | 'guided_caution' | 'care_question_preparation' | 'urgent_escalation' | 'crisis_escalation' | 'insufficient_context';
   context_summary?: string | null;
+  symptom_categories?: string[];
+  symptom_coverage_notes?: string[];
   intent: string[];
   risk_level: 'green' | 'yellow' | 'orange' | 'red';
   answer_style: string;

@@ -43,6 +43,24 @@ class SafetyRouter:
             term in normalized for term in ["vomiting", "severe", "bleeding", "pain", "fever", "dizzy"]
         ):
             caution_matches = [term for term in caution_matches if term != "nausea"]
+        if any(term in normalized for term in ["newborn", "baby"]) and not any(
+            term in normalized
+            for term in [
+                "fever",
+                "hot",
+                "not feeding",
+                "poor feeding",
+                "blue lips",
+                "blue tongue",
+                "breathing",
+                "unusual sleepiness",
+            ]
+        ):
+            caution_matches = [
+                term
+                for term in caution_matches
+                if term not in {"tiredness", "fatigue", "fatigued", "exhausted", "sleep problems", "poor sleep"}
+            ]
         if caution_matches:
             return SafetyRoute(
                 route="caution",

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { AskMatrittoPanel } from '../components/AskMatrittoPanel';
 import { SourceLabels } from '../components/SourceLabels';
+import { SymptomExplainerPanel } from '../components/SymptomExplainerPanel';
 import { TimelinePanel } from '../components/TimelinePanel';
 import { VisitPrepPanel } from '../components/VisitPrepPanel';
 import { getDemoDueDateForWeek } from '../demoDefaults';
@@ -172,5 +173,38 @@ describe('Matritto web prototype', () => {
     const pregnancyWeek = Math.floor(daysPregnant / 7) + 1;
 
     expect(pregnancyWeek).toBe(28);
+  });
+
+  it('renders the symptom-library examples and detected coverage metadata', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              symptom: 'dizziness',
+              safety_route: 'caution',
+              answer: 'Matritto provides educational support only and does not replace medical advice. Prepare details for a care conversation.',
+              suggested_next_step: 'Consider contacting your doctor or midwife if symptoms persist, worsen, or concern you.',
+              disclaimer: 'Matritto provides educational support only and does not replace medical advice.',
+              sources: [],
+              symptom_categories: ['dizziness_fainting'],
+              symptom_coverage_notes: ['Prepare timing, triggers, falls, fluids, food, and companion symptoms.']
+            })
+        })
+      )
+    );
+
+    render(<SymptomExplainerPanel context={demoContext} />);
+
+    expect(screen.getByRole('heading', { name: 'Symptom library' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dizziness' }));
+    expect(screen.getByRole('textbox', { name: 'Symptom' })).toHaveValue('dizziness');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Explain symptom' }));
+    expect(await screen.findByText('Detected coverage')).toBeInTheDocument();
+    expect(screen.getByText('dizziness fainting')).toBeInTheDocument();
+    expect(screen.getByText(/Prepare timing, triggers/i)).toBeInTheDocument();
   });
 });

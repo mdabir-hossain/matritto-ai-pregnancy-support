@@ -546,6 +546,69 @@ textarea {
   gap: 12px;
 }
 
+.symptom-library {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  border: 1px solid #e5d8cf;
+  border-radius: 8px;
+  background: #fffaf3;
+  padding: 12px;
+}
+
+.symptom-library h3,
+.symptom-library p {
+  margin: 0;
+}
+
+.symptom-library p {
+  color: #5d5255;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.symptom-chip-row,
+.symptom-category-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.symptom-chip {
+  min-height: 38px;
+  border: 1px solid #1f5a5d;
+  background: #fffdf8;
+  color: #1f5a5d;
+  box-shadow: none;
+  padding: 0.45rem 0.68rem;
+}
+
+.symptom-coverage-result {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  border: 1px solid #e5d8cf;
+  border-left: 4px solid #1f5a5d;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.symptom-coverage-result h4 {
+  margin: 0;
+}
+
+.symptom-category-row span {
+  border: 1px solid #e4d8cf;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #4f4448;
+  font-size: 0.78rem;
+  font-weight: 850;
+  padding: 0.22rem 0.55rem;
+  text-transform: capitalize;
+}
+
 .source-heading p {
   margin: 0;
   color: #52616b;

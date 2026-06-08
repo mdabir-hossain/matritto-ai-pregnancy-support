@@ -63,6 +63,7 @@ Timeline + Visit Prep + Privacy-Safe Persistence
 * **Onboarding**: creates a fictional pregnancy profile for local demo use.
 * **Daily Guidance**: shows journey-aware educational guidance.
 * **Ask Matritto**: answers pregnancy, postpartum, newborn, emotional wellbeing, family-support, and visit-prep style questions.
+* **Symptom Library**: detects common concern categories such as dizziness, urinary discomfort, fluid leak, leg cramps, heartburn, itching, and baby movement changes for safer preparation notes.
 * **Context-aware follow-up**: asks short clarification questions when stage, symptom details, baby age, or medicine context is missing.
 * **Explain Simply**: rewrites guidance in simpler language without weakening urgent safety wording.
 * **Source Labels**: displays metadata-first source information instead of exposing raw retrieved chunks.
