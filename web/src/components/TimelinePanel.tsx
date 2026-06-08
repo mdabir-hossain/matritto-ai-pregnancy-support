@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ChatResponse, PregnancyContext, TimelineItemResponse } from '../api/matrittoClient';
+import type { ChatResponse, JourneyProfile, PregnancyContext, TimelineItemResponse } from '../api/matrittoClient';
 import { deleteTimelineItem, listTimelineItems, saveTimelineItem, updateTimelineItem } from '../api/matrittoClient';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingState } from './LoadingState';
@@ -8,23 +8,28 @@ import { StatusBadge } from './StatusBadge';
 
 type TimelinePanelProps = {
   context: PregnancyContext;
+  journeyProfile: JourneyProfile | null;
   refreshKey: number;
   latestAnswer: ChatResponse | null;
   latestQuestion: string;
   onTimelineSaved: () => void;
 };
 
-export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestion, onTimelineSaved }: TimelinePanelProps) {
+export function TimelinePanel({ context, journeyProfile, refreshKey, latestAnswer, latestQuestion, onTimelineSaved }: TimelinePanelProps) {
   const [items, setItems] = useState<TimelineItemResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [savingPreview, setSavingPreview] = useState(false);
+  const profileStage = latestAnswer?.journey_stage ?? journeyProfile?.journey_stage ?? 'pregnancy';
+  const profileContextLabel = journeyProfile
+    ? `${labelize(profileStage)}${journeyProfile.pregnancy_week ? `, week ${journeyProfile.pregnancy_week}` : ''} - ${journeyProfile.region}`
+    : 'Fictional profile defaults until onboarding is saved';
 
   function refreshItems() {
     setLoading(true);
     setError('');
-    listTimelineItems(context.user_id, 'pregnancy')
+    listTimelineItems(context.user_id, profileStage)
       .then((response) => setItems(Array.isArray(response.items) ? response.items : []))
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load Timeline.'))
       .finally(() => setLoading(false));
@@ -32,7 +37,7 @@ export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestio
 
   useEffect(() => {
     refreshItems();
-  }, [context.user_id, refreshKey]);
+  }, [context.user_id, profileStage, refreshKey]);
 
   function handleChanged(message: string) {
     setStatusMessage(message);
@@ -49,9 +54,10 @@ export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestio
     try {
       await saveTimelineItem({
         user_id: context.user_id,
-        stage: 'pregnancy',
-        pregnancy_week: parsePregnancyWeek(latestAnswer.user_stage),
-        country: latestAnswer.country,
+        stage: latestAnswer.journey_stage ?? profileStage,
+        pregnancy_week: latestAnswer.pregnancy_week ?? journeyProfile?.pregnancy_week ?? parsePregnancyWeek(latestAnswer.user_stage),
+        baby_age: babyAgeLabel(latestAnswer.baby_age_months ?? journeyProfile?.baby_age_months ?? null),
+        country: latestAnswer.country ?? journeyProfile?.region ?? context.region,
         concern: latestQuestion,
         risk_level: latestAnswer.risk_level,
         generated_summary: latestAnswer.key_message,
@@ -74,6 +80,7 @@ export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestio
         <h2 id="timeline-title">Your saved journey notes</h2>
         <p>Review concerns you chose to save for later care conversations. Only user-confirmed items appear here.</p>
       </div>
+      <p className="profile-context-line">{profileContextLabel}</p>
       {loading ? <LoadingState message="Loading saved concerns..." /> : null}
       <ErrorMessage message={error} />
       {statusMessage ? <p className="success-message" aria-live="polite">{statusMessage}</p> : null}
@@ -127,6 +134,17 @@ export function TimelinePanel({ context, refreshKey, latestAnswer, latestQuestio
 function parsePregnancyWeek(stage: string): number | null {
   const match = stage.match(/(\d+)/);
   return match ? Number(match[1]) : null;
+}
+
+function babyAgeLabel(months?: number | null): string | null {
+  if (months === null || months === undefined) {
+    return null;
+  }
+  return `${months} month${months === 1 ? '' : 's'}`;
+}
+
+function labelize(value: string): string {
+  return value.replaceAll('_', ' ');
 }
 
 function TimelineItemCard({

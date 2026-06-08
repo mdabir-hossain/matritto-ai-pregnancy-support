@@ -5,6 +5,7 @@ from app.rag.ingestion import load_seed_chunks
 from app.retrieval.base import RetrievalContext
 from app.retrieval.bm25_retriever import BM25Retriever
 from app.retrieval.hybrid_retriever import HybridRetriever
+from app.retrieval.local_vector_retriever import LocalVectorRetriever
 from app.retrieval.vector_ready_retriever import VectorReadyRetriever
 from app.schemas.common import SourceLabel
 from app.services.ai_orchestrator import AIOrchestrator
@@ -106,6 +107,31 @@ def test_hybrid_visit_prep_query_prefers_appointment_prep_chunks() -> None:
     )
     assert results
     assert results[0].metadata.topic == "appointment_prep"
+
+
+def test_local_vector_returns_relevant_symptom_chunk() -> None:
+    results = LocalVectorRetriever(seed_chunks()).retrieve(
+        "vomiting nausea affects my sleep",
+        context=RetrievalContext(topic="symptoms", urgency="caution", journey_stage="pregnancy", region="UK"),
+        limit=5,
+    )
+    assert results
+    assert results[0].metadata.topic == "symptoms"
+    assert results[0].metadata.urgency == "caution"
+
+
+def test_local_vector_urgent_query_stays_metadata_aware_through_rag_service() -> None:
+    results = RAGService(strategy="local_vector").search(
+        "I have severe headache blurry vision and sudden swelling",
+        pregnancy_week=28,
+        topic="warning_signs",
+        urgency="urgent",
+        journey_stage="pregnancy",
+        region="UK",
+    )
+    assert results
+    assert results[0].metadata.topic == "warning_signs"
+    assert results[0].metadata.urgency == "urgent"
 
 
 def test_vector_ready_retriever_reports_unavailable() -> None:

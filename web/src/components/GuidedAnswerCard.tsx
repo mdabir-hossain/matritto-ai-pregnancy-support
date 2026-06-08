@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ChatResponse } from '../api/matrittoClient';
 import { ActionNowCard } from './ActionNowCard';
 import { CareTeamQuestionsCard } from './CareTeamQuestionsCard';
@@ -18,6 +19,7 @@ type GuidedAnswerCardProps = {
   onExplainSimply?: () => void;
   onSaveToTimeline?: () => void;
   onAddToVisitPrep?: () => void;
+  followUpSlot?: ReactNode;
 };
 
 export function GuidedAnswerCard({
@@ -27,7 +29,8 @@ export function GuidedAnswerCard({
   actionLoading = '',
   onExplainSimply,
   onSaveToTimeline,
-  onAddToVisitPrep
+  onAddToVisitPrep,
+  followUpSlot
 }: GuidedAnswerCardProps) {
   const urgent = result.risk_level === 'red' || result.safety_route === 'urgent' || result.safety_route === 'emotional_crisis';
   const whatToDoNow = withFallback(result.what_to_do_now, result.sections.what_to_do_now);
@@ -65,12 +68,14 @@ export function GuidedAnswerCard({
         <WhatToTrackCard whyThisMatters={whyThisMatters} selfCareIfSafe={selfCare} whatToTellCareTeam={careTeam} />
         <CareTeamQuestionsCard questions={questions} />
       </div>
-      <FollowUpQuestionsCard
-        needsFollowUp={result.needs_follow_up}
-        followUpMode={result.follow_up_mode}
-        questions={followUpQuestions}
-        missingContext={result.missing_context}
-      />
+      {followUpSlot ?? (
+        <FollowUpQuestionsCard
+          needsFollowUp={result.needs_follow_up}
+          followUpMode={result.follow_up_mode}
+          questions={followUpQuestions}
+          missingContext={result.missing_context}
+        />
+      )}
       <SymptomCoverageCard categories={result.symptom_categories} notes={result.symptom_coverage_notes} />
       <section className="simple-explainer" aria-label="Simple explanation">
         <div className="simple-heading">

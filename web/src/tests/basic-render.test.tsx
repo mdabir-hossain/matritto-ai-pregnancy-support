@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChatResponse } from '../api/matrittoClient';
+import type { ChatResponse, JourneyProfile, VisitPrepResponse } from '../api/matrittoClient';
 import App from '../App';
 import { AskMatrittoPanel } from '../components/AskMatrittoPanel';
 import { GuidedAnswerCard } from '../components/GuidedAnswerCard';
@@ -16,6 +16,23 @@ const demoContext = {
   due_date: '2026-08-21',
   language: 'en',
   region: 'UK'
+};
+
+const demoJourneyProfile: JourneyProfile = {
+  user_id: 'demo-user',
+  display_name: 'Ava',
+  journey_stage: 'pregnancy',
+  due_date: '2026-08-21',
+  pregnancy_week: 28,
+  trimester: 3,
+  baby_age_months: null,
+  baby_age_weeks: null,
+  language: 'en',
+  region: 'UK',
+  low_literacy_preference: false,
+  simple_answer_preference: true,
+  prototype_scope_note: 'Local prototype user_id scoping only; this is not real authentication.',
+  message: 'Profile saved.'
 };
 
 const guidedAnswerFixture: ChatResponse = {
@@ -122,6 +139,22 @@ const guidedAnswerFixture: ChatResponse = {
   created_at: '2026-05-29T07:00:00'
 };
 
+const visitPrepFixture: VisitPrepResponse = {
+  ...demoContext,
+  visit_type: 'urgent maternity guidance',
+  what_to_mention: ['I am 28 weeks pregnant and my baby is moving less today.'],
+  questions_to_ask: ['Where should I go now to be checked?'],
+  preparation_reminders: ['Bring your notes and contact details.'],
+  visit_summary: {
+    urgency_level: 'red',
+    user_context: '28 weeks pregnant, UK',
+    source_answer_id: 'ans_demo',
+    practical_next_step: 'Call now.'
+  },
+  generated_at: '2026-05-29T07:01:00',
+  disclaimer: 'Matritto provides educational support only and does not replace medical advice.'
+};
+
 describe('Matritto web prototype', () => {
   it('renders core product sections and safety notice', async () => {
     vi.stubGlobal(
@@ -148,6 +181,7 @@ describe('Matritto web prototype', () => {
     expect(screen.getByRole('heading', { name: 'Demo mode' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Onboarding' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ask Matritto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ava' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'How Matritto handled this safely' })).toBeInTheDocument();
     expect(screen.getByText('Local model')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your saved journey notes' })).toBeInTheDocument();
@@ -271,8 +305,22 @@ describe('Matritto web prototype', () => {
 
     render(
       <>
-        <AskMatrittoPanel context={demoContext} onAnswerReady={vi.fn()} onTimelineSaved={vi.fn()} onVisitPrepAdded={vi.fn()} />
-        <VisitPrepPanel context={demoContext} latestAnswer={null} latestQuestion="" seededResult={null} refreshKey={0} />
+        <AskMatrittoPanel
+          context={demoContext}
+          journeyProfile={demoJourneyProfile}
+          fallbackProfile={{ ...demoContext, display_name: 'Ava', journey_stage: 'pregnancy' }}
+          onAnswerReady={vi.fn()}
+          onTimelineSaved={vi.fn()}
+          onVisitPrepAdded={vi.fn()}
+        />
+        <VisitPrepPanel
+          context={demoContext}
+          journeyProfile={demoJourneyProfile}
+          latestAnswer={null}
+          latestQuestion=""
+          seededResult={null}
+          refreshKey={0}
+        />
       </>
     );
 
@@ -315,7 +363,16 @@ describe('Matritto web prototype', () => {
       })
     );
 
-    render(<TimelinePanel context={demoContext} refreshKey={0} latestAnswer={null} latestQuestion="" onTimelineSaved={vi.fn()} />);
+    render(
+      <TimelinePanel
+        context={demoContext}
+        journeyProfile={demoJourneyProfile}
+        refreshKey={0}
+        latestAnswer={null}
+        latestQuestion=""
+        onTimelineSaved={vi.fn()}
+      />
+    );
 
     expect(await screen.findByRole('button', { name: /edit saved concern 7/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /edit saved concern 7/i }));
@@ -343,6 +400,68 @@ describe('Matritto web prototype', () => {
     const pregnancyWeek = Math.floor(daysPregnant / 7) + 1;
 
     expect(pregnancyWeek).toBe(28);
+  });
+
+  it('submits guided follow-up context and passes enriched answer metadata to Visit Prep', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/chat/ask')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { message?: string };
+        const response = body.message?.includes('Extra context from follow-up answers')
+          ? { ...guidedAnswerFixture, answer_id: 'ans_follow', key_message: 'Updated after follow-up context.' }
+          : guidedAnswerFixture;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(response) });
+      }
+      if (url.includes('/visit-prep')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(visitPrepFixture) });
+      }
+      if (url.includes('/timeline/items')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ id: 8, ...guidedAnswerFixture }) });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'ok' }) });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <AskMatrittoPanel
+        context={demoContext}
+        journeyProfile={demoJourneyProfile}
+        fallbackProfile={{ ...demoContext, display_name: 'Ava', journey_stage: 'pregnancy' }}
+        onAnswerReady={vi.fn()}
+        onTimelineSaved={vi.fn()}
+        onVisitPrepAdded={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run anchor question' }));
+    expect(await screen.findByText('Add a little more context')).toBeInTheDocument();
+
+    const urgentGuidance = screen.getByText('Contact your maternity unit, midwife, urgent care, or emergency services now.');
+    const followUpHeading = screen.getByRole('heading', { name: 'Add a little more context' });
+    expect(urgentGuidance.compareDocumentPosition(followUpHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.change(screen.getAllByPlaceholderText('Short answer')[0], {
+      target: { value: 'This morning' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit follow-up answers' }));
+
+    await waitFor(() => expect(screen.getByText('Updated guidance with your extra context')).toBeInTheDocument());
+    const chatBodies = fetchMock.mock.calls
+      .filter(([input]) => String(input).includes('/chat/ask'))
+      .map(([, init]) => JSON.parse(String(init?.body ?? '{}')) as { message: string });
+    expect(chatBodies).toHaveLength(2);
+    expect(chatBodies[1].message).toContain('Extra context from follow-up answers');
+    expect(chatBodies[1].message).toContain('This morning');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare care-team notes' }));
+    await waitFor(() => expect(screen.getByText(/Visit Prep is ready/i)).toBeInTheDocument());
+    const visitPrepBody = fetchMock.mock.calls
+      .filter(([input]) => String(input).includes('/visit-prep'))
+      .map(([, init]) => JSON.parse(String(init?.body ?? '{}')))[0];
+    expect(visitPrepBody.source_answer_id).toBe('ans_follow');
+    expect(visitPrepBody.symptom_categories).toEqual(['baby_movement']);
+    expect(visitPrepBody.follow_up_context).toContain('This morning');
+    expect(visitPrepBody.practical_next_step).toBe('Call the maternity unit now and read the care-team note aloud.');
   });
 
   it('renders the symptom-library examples and detected coverage metadata', async () => {

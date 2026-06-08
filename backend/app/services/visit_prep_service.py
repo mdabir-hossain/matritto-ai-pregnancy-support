@@ -14,11 +14,18 @@ class VisitPrepService:
         questions: list[str],
         pregnancy_week: int | None = None,
         country: str = "global",
+        journey_stage: str | None = None,
         risk_level: str | None = None,
         what_mother_noticed: str | None = None,
+        follow_up_context: str | None = None,
+        context_summary: str | None = None,
+        symptom_categories: list[str] | None = None,
+        practical_next_step: str | None = None,
+        what_to_tell_care_team: str | None = None,
         source_answer_id: str | None = None,
     ) -> dict[str, list[str] | str | dict[str, str]]:
-        what_to_mention = _dedupe_visit_items(symptoms + concerns)
+        category_notes = [_category_label(category) for category in (symptom_categories or [])]
+        what_to_mention = _dedupe_visit_items(symptoms + concerns + category_notes)
         if not what_to_mention:
             what_to_mention = ["Any new symptoms, worries, changes in movement, medicines, or questions since your last visit."]
 
@@ -33,11 +40,17 @@ class VisitPrepService:
             questions_to_ask.insert(0, "My baby has been moving less. Where should I go now for assessment?")
 
         generated_at = datetime.utcnow().isoformat()
-        user_context = f"{pregnancy_week} weeks pregnant, {country}" if pregnancy_week else f"Pregnancy, {country}"
+        stage = journey_stage or "pregnancy"
+        user_context = (
+            f"{pregnancy_week} weeks pregnant, {country}"
+            if stage == "pregnancy" and pregnancy_week
+            else f"{stage.replace('_', ' ')}, {country}"
+        )
         concern = "; ".join(what_to_mention)
-        noticed = _care_team_language(what_mother_noticed or concern)
+        noticed = _care_team_language(what_to_tell_care_team or what_mother_noticed or concern)
         main_concern = _care_team_language(what_to_mention[0])
         timeline_context_summary = _timeline_context_summary(what_to_mention, risk_level)
+        preparation_context = _care_team_language(follow_up_context or context_summary or timeline_context_summary)
         what_to_tell = (
             f"I am {user_context}. I noticed: {noticed}. "
             f"My main concern is: {main_concern}."
@@ -69,6 +82,10 @@ class VisitPrepService:
                 "urgency_level": risk_level or "not specified",
                 "what_mother_noticed": noticed,
                 "timeline_context_summary": timeline_context_summary,
+                "context_summary": preparation_context,
+                "follow_up_context": _care_team_language(follow_up_context or "No follow-up context was provided."),
+                "symptom_categories": "; ".join(category_notes) if category_notes else "not provided",
+                "practical_next_step": practical_next_step or "Ask what to do next and when to seek urgent help.",
                 "what_to_tell_care_team": what_to_tell,
                 "questions_focus": "; ".join(list(dict.fromkeys(questions_to_ask))[:3]),
                 "preparation_checklist": "Bring notes on timing, changes, questions, medicines or supplements, and any test or appointment details.",
@@ -154,6 +171,10 @@ def _care_team_language(value: str) -> str:
             return f"My baby is moving less today ({cleaned})."
         return cleaned[0].upper() + cleaned[1:] + "."
     return cleaned[0].upper() + cleaned[1:] + "."
+
+
+def _category_label(value: str) -> str:
+    return value.replace("_", " ").strip()
 
 
 def _timeline_context_summary(items: list[str], risk_level: str | None) -> str:

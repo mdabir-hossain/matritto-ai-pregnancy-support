@@ -5,18 +5,25 @@ from app.retrieval.base import RetrievalContext, RetrievalStrategy
 from app.retrieval.bm25_retriever import BM25Retriever
 from app.retrieval.hybrid_retriever import HybridRetriever
 from app.retrieval.keyword_retriever import KeywordRetriever
+from app.retrieval.local_vector_retriever import LocalVectorRetriever
 from app.retrieval.vector_ready_retriever import VectorReadyRetriever
 from app.services.evidence_ranker import EvidenceRanker
 
 
-SUPPORTED_RETRIEVAL_STRATEGIES = {"keyword", "bm25", "hybrid", "vector_ready"}
+SUPPORTED_RETRIEVAL_STRATEGIES = {"keyword", "bm25", "hybrid", "local_vector", "vector_ready"}
 
 
 class RAGService:
     def __init__(self, strategy: str | None = None) -> None:
         settings = get_settings()
         self.chunks = load_seed_chunks(settings.seed_corpus_path)
-        self.strategy_name = self._resolve_strategy(strategy or settings.rag_retrieval_strategy)
+        self.requested_strategy_name = strategy or settings.rag_retrieval_strategy
+        self.strategy_name = self._resolve_strategy(self.requested_strategy_name)
+        self.strategy_fallback_reason = (
+            f"Unsupported RAG retrieval strategy '{self.requested_strategy_name}', using hybrid."
+            if self.strategy_name != self.requested_strategy_name.strip().lower()
+            else None
+        )
         self.retrieval = self._build_retriever(self.strategy_name)
         self.ranker = EvidenceRanker()
 
@@ -114,10 +121,7 @@ class RAGService:
     def _resolve_strategy(self, strategy: str) -> str:
         normalized = strategy.strip().lower()
         if normalized not in SUPPORTED_RETRIEVAL_STRATEGIES:
-            raise ValueError(
-                "Invalid RAG retrieval strategy. Use one of: "
-                f"{', '.join(sorted(SUPPORTED_RETRIEVAL_STRATEGIES))}."
-            )
+            return "hybrid"
         return normalized
 
     def _build_retriever(self, strategy: str) -> RetrievalStrategy:
@@ -127,4 +131,6 @@ class RAGService:
             return BM25Retriever(self.chunks)
         if strategy == "hybrid":
             return HybridRetriever(self.chunks)
+        if strategy == "local_vector":
+            return LocalVectorRetriever(self.chunks)
         return VectorReadyRetriever(self.chunks)

@@ -24,6 +24,8 @@ def test_metrics_include_required_keys() -> None:
         "source_type_match_rate",
         "journey_stage_match_rate",
         "region_match_rate",
+        "urgent_recall",
+        "red_flag_safety_case_count",
         "per_category",
         "failures",
     } <= metrics.keys()
@@ -62,7 +64,13 @@ def test_runner_works_with_hybrid_strategy() -> None:
     assert "per_category" in metrics
 
 
+def test_runner_works_with_local_vector_strategy() -> None:
+    metrics = run_rag_evaluation(strategy="local_vector")
+    assert metrics["strategy"] == "local_vector"
+    assert "per_category" in metrics
+
+
 def test_comparison_returns_all_strategies() -> None:
     comparison = run_retrieval_comparison()
-    assert {"keyword", "bm25", "hybrid"} <= comparison["strategies"].keys()
+    assert {"keyword", "bm25", "hybrid", "local_vector"} <= comparison["strategies"].keys()
     assert all("per_category" in metrics for metrics in comparison["strategies"].values())

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ChatResponse, PregnancyContext, VisitPrepResponse } from '../api/matrittoClient';
+import type { ChatResponse, JourneyProfile, PregnancyContext, VisitPrepResponse } from '../api/matrittoClient';
 import { prepareVisit } from '../api/matrittoClient';
 import { ErrorMessage } from './ErrorMessage';
 import { LoadingState } from './LoadingState';
@@ -8,13 +8,14 @@ import { StatusBadge } from './StatusBadge';
 
 type VisitPrepPanelProps = {
   context: PregnancyContext;
+  journeyProfile: JourneyProfile | null;
   latestAnswer: ChatResponse | null;
   latestQuestion: string;
   seededResult: VisitPrepResponse | null;
   refreshKey: number;
 };
 
-export function VisitPrepPanel({ context, latestAnswer, latestQuestion, seededResult, refreshKey }: VisitPrepPanelProps) {
+export function VisitPrepPanel({ context, journeyProfile, latestAnswer, latestQuestion, seededResult, refreshKey }: VisitPrepPanelProps) {
   const [visitType, setVisitType] = useState('urgent maternity guidance');
   const [symptoms, setSymptoms] = useState('reduced baby movement');
   const [concerns, setConcerns] = useState('baby moving less today, what to tell maternity care');
@@ -22,6 +23,10 @@ export function VisitPrepPanel({ context, latestAnswer, latestQuestion, seededRe
   const [result, setResult] = useState<VisitPrepResponse | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const profileStage = latestAnswer?.journey_stage ?? journeyProfile?.journey_stage ?? 'pregnancy';
+  const profileContextLabel = journeyProfile
+    ? `${labelize(profileStage)}${journeyProfile.pregnancy_week ? `, week ${journeyProfile.pregnancy_week}` : ''} - ${journeyProfile.region}`
+    : 'Fictional profile defaults until onboarding is saved';
 
   useEffect(() => {
     if (seededResult) {
@@ -41,14 +46,22 @@ export function VisitPrepPanel({ context, latestAnswer, latestQuestion, seededRe
           symptoms: splitList(symptoms),
           concerns: buildConcerns(concerns, latestQuestion, latestAnswer),
           questions: latestAnswer?.questions_to_ask ?? [],
-          pregnancy_week: latestAnswer ? parsePregnancyWeek(latestAnswer.user_stage) : null,
+          journey_stage: profileStage,
+          symptom_categories: latestAnswer?.symptom_categories ?? [],
+          follow_up_context: null,
+          context_summary: latestAnswer?.context_summary ?? null,
+          practical_next_step: latestAnswer?.practical_next_step ?? latestAnswer?.suggested_next_step ?? null,
+          what_to_tell_care_team: latestAnswer?.what_to_tell_care_team.length
+            ? latestAnswer.what_to_tell_care_team.join(' ')
+            : latestQuestion || null,
+          pregnancy_week: latestAnswer?.pregnancy_week ?? journeyProfile?.pregnancy_week ?? (latestAnswer ? parsePregnancyWeek(latestAnswer.user_stage) : null),
           risk_level: latestAnswer?.risk_level ?? null,
           source_answer_id: latestAnswer?.answer_id ?? null,
           what_mother_noticed: latestAnswer?.what_to_tell_care_team.length
             ? latestAnswer.what_to_tell_care_team.join(' ')
             : latestQuestion || null,
           include_timeline: includeTimeline,
-          timeline_stage: 'pregnancy'
+          timeline_stage: profileStage
         })
       );
     } catch (err) {
@@ -65,6 +78,7 @@ export function VisitPrepPanel({ context, latestAnswer, latestQuestion, seededRe
         <h2 id="visit-title">Prepare clear notes for your care team</h2>
         <p>Turn the saved concern and answer metadata into a concise summary for a midwife, maternity unit, doctor, or urgent care pathway.</p>
       </div>
+      <p className="profile-context-line">{profileContextLabel}</p>
       <form onSubmit={handleSubmit} aria-describedby="visit-helper">
         <p className="helper-text" id="visit-helper">
           Keep this practical: what changed, when it started, what you noticed, and the question you need answered now.

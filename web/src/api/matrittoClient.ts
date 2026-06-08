@@ -23,14 +23,31 @@ export type PregnancyContext = {
 
 export type OnboardingRequest = PregnancyContext & {
   display_name?: string;
+  journey_stage?: 'planning' | 'pregnancy' | 'postpartum' | 'newborn';
+  baby_age_months?: number | null;
+  baby_age_weeks?: number | null;
+  low_literacy_preference?: boolean;
+  simple_answer_preference?: boolean;
 };
 
 export type OnboardingResponse = {
   user_id: string;
-  pregnancy_week: number;
-  trimester: number;
+  display_name?: string | null;
+  journey_stage: 'planning' | 'pregnancy' | 'postpartum' | 'newborn';
+  due_date: string;
+  pregnancy_week?: number | null;
+  trimester?: number | null;
+  baby_age_months?: number | null;
+  baby_age_weeks?: number | null;
+  language: string;
+  region: string;
+  low_literacy_preference: boolean;
+  simple_answer_preference: boolean;
+  prototype_scope_note: string;
   message: string;
 };
+
+export type JourneyProfile = OnboardingResponse;
 
 export type DailyBriefRequest = PregnancyContext & {
   symptoms: string[];
@@ -146,6 +163,12 @@ export type VisitPrepRequest = PregnancyContext & {
   symptoms: string[];
   concerns: string[];
   questions?: string[];
+  journey_stage?: string | null;
+  symptom_categories?: string[];
+  follow_up_context?: string | null;
+  context_summary?: string | null;
+  practical_next_step?: string | null;
+  what_to_tell_care_team?: string | null;
   pregnancy_week?: number | null;
   risk_level?: string | null;
   source_answer_id?: string | null;
@@ -211,6 +234,10 @@ export async function healthCheck(): Promise<{ status: string; service: string }
 
 export async function submitOnboarding(payload: OnboardingRequest): Promise<OnboardingResponse> {
   return request('/onboarding/profile', jsonOptions(payload));
+}
+
+export async function getJourneyProfile(userId: string): Promise<JourneyProfile> {
+  return request(`/onboarding/profile/${encodeURIComponent(userId)}`, { method: 'GET' });
 }
 
 export async function getDailyBrief(payload: DailyBriefRequest): Promise<DailyBriefResponse> {

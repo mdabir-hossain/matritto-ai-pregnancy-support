@@ -82,10 +82,27 @@ def test_config_selects_hybrid_strategy(monkeypatch) -> None:
     get_settings.cache_clear()
 
 
-def test_invalid_strategy_raises_clear_config_error() -> None:
-    try:
-        RAGService(strategy="unknown")
-    except ValueError as exc:
-        assert "Invalid RAG retrieval strategy" in str(exc)
-    else:
-        raise AssertionError("Expected invalid strategy to raise")
+def test_config_selects_local_vector_strategy(monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("RAG_RETRIEVAL_STRATEGY", "local_vector")
+    get_settings.cache_clear()
+    service = RAGService()
+    assert service.strategy_name == "local_vector"
+    get_settings.cache_clear()
+
+
+def test_default_strategy_remains_hybrid(monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    monkeypatch.delenv("RAG_RETRIEVAL_STRATEGY", raising=False)
+    get_settings.cache_clear()
+    service = RAGService()
+    assert service.strategy_name == "hybrid"
+    get_settings.cache_clear()
+
+
+def test_invalid_strategy_falls_back_to_hybrid() -> None:
+    service = RAGService(strategy="unknown")
+    assert service.strategy_name == "hybrid"
+    assert service.strategy_fallback_reason == "Unsupported RAG retrieval strategy 'unknown', using hybrid."

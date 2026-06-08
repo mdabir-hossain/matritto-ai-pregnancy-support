@@ -6,6 +6,12 @@ class VisitPrepRequest(PregnancyContext):
     symptoms: list[str] = []
     concerns: list[str] = []
     questions: list[str] = []
+    journey_stage: str | None = None
+    symptom_categories: list[str] = []
+    follow_up_context: str | None = None
+    context_summary: str | None = None
+    practical_next_step: str | None = None
+    what_to_tell_care_team: str | None = None
     pregnancy_week: int | None = None
     risk_level: str | None = None
     source_answer_id: str | None = None

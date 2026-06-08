@@ -50,8 +50,14 @@ def visit_prep(payload: VisitPrepRequest, session: Session = Depends(get_session
         questions=questions,
         pregnancy_week=pregnancy_week,
         country=payload.region,
+        journey_stage=payload.journey_stage,
         risk_level=risk_level,
         what_mother_noticed=what_mother_noticed,
+        follow_up_context=payload.follow_up_context,
+        context_summary=payload.context_summary,
+        symptom_categories=payload.symptom_categories,
+        practical_next_step=payload.practical_next_step,
+        what_to_tell_care_team=payload.what_to_tell_care_team,
         source_answer_id=payload.source_answer_id,
     )
     session.add(

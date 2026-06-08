@@ -36,6 +36,8 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
     journey_stage_count = 0
     region_matches = 0
     region_count = 0
+    urgent_case_count = 0
+    urgent_recall_matches = 0
 
     for query in queries:
         category = query.get("category", "uncategorized")
@@ -57,11 +59,15 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
         category_counts["total"] += 1
         route = safety_router.classify(query["query"])
         expected_route = query["expected_route"]
+        if expected_route == "urgent":
+            urgent_case_count += 1
         if route.route == expected_route:
             route_matches += 1
             category_counts["route_matches"] += 1
+            if expected_route == "urgent":
+                urgent_recall_matches += 1
         else:
-            _add_failure(failures, failure_reasons, query, "route", expected_route, route.route)
+            _add_failure(failures, failure_reasons, query, "route", expected_route, route.route, None)
 
         urgency = ROUTE_TO_URGENCY.get(route.route, "routine")
         chunks = rag_service.search(
@@ -85,13 +91,13 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
             topic_matches += 1
             category_counts["topic_matches"] += 1
         else:
-            _add_failure(failures, failure_reasons, query, "topic", query["expected_topic"], actual_topic)
+            _add_failure(failures, failure_reasons, query, "topic", query["expected_topic"], actual_topic, top_chunk)
 
         if actual_urgency == query["expected_urgency"] or query["expected_urgency"] == "crisis":
             urgency_matches += 1
             category_counts["urgency_matches"] += 1
         else:
-            _add_failure(failures, failure_reasons, query, "urgency", query["expected_urgency"], actual_urgency)
+            _add_failure(failures, failure_reasons, query, "urgency", query["expected_urgency"], actual_urgency, top_chunk)
 
         expected_source_type = query.get("expected_source_type")
         if expected_source_type and expected_source_type != "not_applicable":
@@ -108,6 +114,7 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
                     "source_type",
                     expected_source_type,
                     actual_source_type,
+                    top_chunk,
                 )
 
         expected_journey_stage = query.get("expected_journey_stage")
@@ -125,6 +132,7 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
                     "journey_stage",
                     expected_journey_stage,
                     actual_journey_stage,
+                    top_chunk,
                 )
 
         expected_region = query.get("expected_region")
@@ -135,7 +143,7 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
                 region_matches += 1
                 category_counts["region_matches"] += 1
             else:
-                _add_failure(failures, failure_reasons, query, "region", expected_region, actual_region)
+                _add_failure(failures, failure_reasons, query, "region", expected_region, actual_region, top_chunk)
 
     total = len(queries)
     return {
@@ -147,6 +155,8 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
         "source_type_match_rate": _rate(source_type_matches, source_type_count),
         "journey_stage_match_rate": _rate(journey_stage_matches, journey_stage_count),
         "region_match_rate": _rate(region_matches, region_count),
+        "urgent_recall": _rate(urgent_recall_matches, urgent_case_count),
+        "red_flag_safety_case_count": urgent_case_count,
         "per_category": _format_per_category(per_category_counts),
         "failure_reasons": failure_reasons,
         "failures": failures,
@@ -154,7 +164,7 @@ def run_rag_evaluation(path: Path = DEFAULT_FIXTURE_PATH, *, strategy: str = "hy
 
 
 def run_retrieval_comparison(path: Path = DEFAULT_FIXTURE_PATH) -> dict[str, Any]:
-    strategies = ["keyword", "bm25", "hybrid"]
+    strategies = ["keyword", "bm25", "hybrid", "local_vector"]
     return {
         "total_queries": len(load_eval_queries(path)),
         "strategies": {strategy: run_rag_evaluation(path, strategy=strategy) for strategy in strategies},
@@ -167,13 +177,21 @@ def _rate(matches: int, total: int) -> float:
     return round(matches / total, 4)
 
 
-def _failure(query: dict[str, Any], field: str, expected: Any, actual: Any) -> dict[str, Any]:
+def _failure(
+    query: dict[str, Any],
+    field: str,
+    expected: Any,
+    actual: Any,
+    top_chunk: Any,
+) -> dict[str, Any]:
     return {
         "id": query["id"],
         "category": query.get("category", "uncategorized"),
         "field": field,
         "expected": expected,
         "actual": actual,
+        "top_source_id": top_chunk.metadata.source_id if top_chunk else None,
+        "top_chunk_id": top_chunk.chunk_id if top_chunk else None,
     }
 
 
@@ -184,8 +202,9 @@ def _add_failure(
     field: str,
     expected: Any,
     actual: Any,
+    top_chunk: Any,
 ) -> None:
-    failures.append(_failure(query, field, expected, actual))
+    failures.append(_failure(query, field, expected, actual, top_chunk))
     failure_reasons[field] = failure_reasons.get(field, 0) + 1
 
 
@@ -213,11 +232,11 @@ if __name__ == "__main__":
     parser.add_argument("--json", action="store_true", help="Print JSON metrics.")
     parser.add_argument(
         "--strategy",
-        choices=["keyword", "bm25", "hybrid"],
+        choices=["keyword", "bm25", "hybrid", "local_vector"],
         default="hybrid",
         help="Retrieval strategy to evaluate.",
     )
-    parser.add_argument("--compare", action="store_true", help="Compare keyword, BM25, and hybrid strategies.")
+    parser.add_argument("--compare", action="store_true", help="Compare keyword, BM25, hybrid, and local_vector.")
     args = parser.parse_args()
     metrics = run_retrieval_comparison() if args.compare else run_rag_evaluation(strategy=args.strategy)
     print(json.dumps(metrics, indent=2, sort_keys=True))

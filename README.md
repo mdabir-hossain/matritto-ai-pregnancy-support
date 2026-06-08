@@ -61,15 +61,16 @@ Timeline + Visit Prep + Privacy-Safe Persistence
 ### Product Features
 
 * **Onboarding**: creates a fictional pregnancy profile for local demo use.
+* **Journey Profile**: keeps fictional stage, week, baby age, region, and answer preferences visible across the product flow.
 * **Daily Guidance**: shows journey-aware educational guidance.
 * **Ask Matritto**: answers pregnancy, postpartum, newborn, emotional wellbeing, family-support, and visit-prep style questions.
 * **Symptom Library**: detects common concern categories such as dizziness, urinary discomfort, fluid leak, leg cramps, heartburn, itching, and baby movement changes for safer preparation notes.
 * **Guided Answer Card**: presents simple answers, action steps, when to get help, tracking notes, care-team questions, follow-up prompts, symptom preparation notes, source labels, safety limits, and technical proof metadata.
-* **Context-aware follow-up**: asks short clarification questions when stage, symptom details, baby age, or medicine context is missing.
+* **Guided follow-up loop**: asks short clarification questions when context is missing and submits added context back through the backend safety pipeline.
 * **Explain Simply**: rewrites guidance in simpler language without weakening urgent safety wording.
 * **Source Labels**: displays metadata-first source information instead of exposing raw retrieved chunks.
 * **Timeline**: lets the user save, review, edit, and delete user-confirmed journey notes.
-* **Visit Prep**: converts concerns and timeline notes into concise care-team preparation summaries.
+* **Visit Prep**: converts concerns, answer metadata, follow-up context, and timeline notes into concise care-team preparation summaries.
 * **Technical Proof Panel**: shows safe metadata such as provider, model when local, fallback status, validator status, source count, permission level, follow-up mode, symptom category count, and risk level.
 
 ---
@@ -103,6 +104,7 @@ Supported retrieval strategies:
 * `keyword`: deterministic token-overlap baseline.
 * `bm25`: local lexical ranking baseline.
 * `hybrid`: default strategy combining BM25, keyword overlap, and metadata signals.
+* `local_vector`: optional local TF-IDF cosine similarity experiment blended with the audited local baseline for comparison.
 * `vector_ready`: interface stub for future vector retrieval.
 
 Hybrid retrieval uses metadata signals such as:
@@ -117,7 +119,7 @@ Hybrid retrieval uses metadata signals such as:
 * review status
 * content status
 
-Vector retrieval is intentionally deferred until source quality, chunk metadata, and evaluation fixtures are mature enough to make embeddings meaningful.
+External vector retrieval is intentionally deferred. The optional `local_vector` strategy does not use embeddings or a vector database; it is a deterministic TF-IDF comparison path that still flows through RAGService filters and EvidenceRanker.
 
 ### Evidence Ranking
 
@@ -274,7 +276,7 @@ Latest local verification includes:
 
 | Area                           |                 Result |
 | ------------------------------ | ---------------------: |
-| Backend tests                  |             201 passed |
+| Backend tests                  |             209 passed |
 | RAG evaluation                 |               94 cases |
 | Answer-quality evaluation      |               88 cases |
 | Safety-route accuracy          |                    1.0 |
@@ -283,7 +285,7 @@ Latest local verification includes:
 | NLP intent accuracy            |                    1.0 |
 | NLP macro F1                   |                    1.0 |
 | Deterministic local comparison |        12 cases passed |
-| Web tests                      |               9 passed |
+| Web tests                      |              10 passed |
 | Web build                      | Completed successfully |
 
 The evaluation suite checks deterministic regression behavior, not clinical correctness. The project still requires clinician/content review before any production use.
@@ -433,6 +435,7 @@ From the backend directory:
 cd backend
 python -m pytest
 python -m app.evaluation.rag_eval_runner
+python -m app.evaluation.rag_eval_runner --strategy local_vector
 python -m app.evaluation.rag_eval_runner --compare
 python -m app.evaluation.answer_eval_runner
 python -m app.ml.intent_classifier.train_intent_classifier
@@ -493,6 +496,10 @@ Phase 25B adds context-aware follow-up and answer-permission metadata. The backe
 
 Phase 25D adds a premium guided answer-card UI using existing backend fields. It does not change medical logic, add external services, or make production claims.
 
+Phase 26 adds an optional local retrieval comparison strategy, `local_vector`, using deterministic TF-IDF cosine similarity blended with the existing audited local baseline. Hybrid remains the default. Unknown retrieval strategy values fall back to hybrid internally. No vector database, embeddings service, external API, production medical claim, or clinical-readiness claim is added.
+
+Phase 27 adds the product MVP foundation: Journey Profile, guided follow-up loop, and answer-to-Visit-Prep handoff. Onboarding now stores prototype stage, baby age, and answer preferences; Ask Matritto can submit follow-up context back through `/chat/ask`; Timeline and Visit Prep use the same profile/answer metadata; and new review docs define content-review and private-alpha boundaries.
+
 The default behavior remains deterministic. No vector database, paid/cloud LLM, public hosted demo, production medical claim, or clinical-readiness claim is added.
 
 ---
@@ -516,7 +523,7 @@ Current limitations:
 * No production cloud deployment.
 * No production monitoring, backup, retention, or audit governance.
 * No production secret management.
-* No vector database.
+* No vector database. The optional `local_vector` strategy is a local TF-IDF experiment only.
 * Optional local Ollama integration is off by default.
 * Source summaries are development paraphrases and require content, license, safety, and clinical review before production use.
 * The NLP classifier and validator are English-first and prototype-level.

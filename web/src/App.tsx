@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ChatResponse, VisitPrepResponse } from './api/matrittoClient';
+import type { ChatResponse, JourneyProfile, VisitPrepResponse } from './api/matrittoClient';
 import { healthCheck } from './api/matrittoClient';
 import { AskMatrittoPanel } from './components/AskMatrittoPanel';
 import { DailyGuidancePanel } from './components/DailyGuidancePanel';
@@ -16,13 +16,31 @@ import { ANCHOR_DEMO_QUESTION, getDemoDueDateForWeek } from './demoDefaults';
 
 const demoDueDate = getDemoDueDateForWeek();
 
+type DemoProfileContext = {
+  user_id: string;
+  display_name: string;
+  due_date: string;
+  language: string;
+  region: string;
+  journey_stage: 'planning' | 'pregnancy' | 'postpartum' | 'newborn';
+  baby_age_months: string;
+  baby_age_weeks: string;
+  low_literacy_preference: boolean;
+  simple_answer_preference: boolean;
+};
+
 export default function App() {
-  const [context, setContext] = useState({
+  const [context, setContext] = useState<DemoProfileContext>({
     user_id: 'demo-user',
     display_name: 'Ava',
     due_date: demoDueDate,
     language: 'en',
-    region: 'UK'
+    region: 'UK',
+    journey_stage: 'pregnancy',
+    baby_age_months: '',
+    baby_age_weeks: '',
+    low_literacy_preference: false,
+    simple_answer_preference: true
   });
   const [backendStatus, setBackendStatus] = useState('Checking backend...');
   const [profileReady, setProfileReady] = useState(false);
@@ -31,6 +49,7 @@ export default function App() {
   const [latestAnswer, setLatestAnswer] = useState<ChatResponse | null>(null);
   const [latestQuestion, setLatestQuestion] = useState(ANCHOR_DEMO_QUESTION);
   const [preparedVisitResult, setPreparedVisitResult] = useState<VisitPrepResponse | null>(null);
+  const [journeyProfile, setJourneyProfile] = useState<JourneyProfile | null>(null);
 
   useEffect(() => {
     healthCheck()
@@ -73,10 +92,19 @@ export default function App() {
         <a href="#proof-title">Technical Proof</a>
       </section>
       <div className="panel-grid">
-        <OnboardingForm context={context} onContextChange={setContext} onSuccess={() => setProfileReady(true)} />
+        <OnboardingForm
+          context={context}
+          onContextChange={setContext}
+          onSuccess={(profile) => {
+            setProfileReady(true);
+            setJourneyProfile(profile);
+          }}
+        />
         <DailyGuidancePanel context={sharedContext} profileReady={profileReady} />
         <AskMatrittoPanel
           context={sharedContext}
+          journeyProfile={journeyProfile}
+          fallbackProfile={context}
           onAnswerReady={(answer, question) => {
             setLatestAnswer(answer);
             setLatestQuestion(question);
@@ -92,6 +120,7 @@ export default function App() {
         <TechnicalProofPanel result={latestAnswer} />
         <TimelinePanel
           context={sharedContext}
+          journeyProfile={journeyProfile}
           refreshKey={timelineRefreshKey}
           latestAnswer={latestAnswer}
           latestQuestion={latestQuestion}
@@ -100,6 +129,7 @@ export default function App() {
         <SymptomExplainerPanel context={sharedContext} />
         <VisitPrepPanel
           context={sharedContext}
+          journeyProfile={journeyProfile}
           latestAnswer={latestAnswer}
           latestQuestion={latestQuestion}
           seededResult={preparedVisitResult}
