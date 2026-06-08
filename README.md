@@ -64,12 +64,13 @@ Timeline + Visit Prep + Privacy-Safe Persistence
 * **Daily Guidance**: shows journey-aware educational guidance.
 * **Ask Matritto**: answers pregnancy, postpartum, newborn, emotional wellbeing, family-support, and visit-prep style questions.
 * **Symptom Library**: detects common concern categories such as dizziness, urinary discomfort, fluid leak, leg cramps, heartburn, itching, and baby movement changes for safer preparation notes.
+* **Guided Answer Card**: presents simple answers, action steps, when to get help, tracking notes, care-team questions, follow-up prompts, symptom preparation notes, source labels, safety limits, and technical proof metadata.
 * **Context-aware follow-up**: asks short clarification questions when stage, symptom details, baby age, or medicine context is missing.
 * **Explain Simply**: rewrites guidance in simpler language without weakening urgent safety wording.
 * **Source Labels**: displays metadata-first source information instead of exposing raw retrieved chunks.
 * **Timeline**: lets the user save, review, edit, and delete user-confirmed journey notes.
 * **Visit Prep**: converts concerns and timeline notes into concise care-team preparation summaries.
-* **Technical Proof Panel**: shows safe metadata such as route, risk level, retrieval strategy, provider status, validator status, and storage boundary.
+* **Technical Proof Panel**: shows safe metadata such as provider, model when local, fallback status, validator status, source count, permission level, follow-up mode, symptom category count, and risk level.
 
 ---
 
@@ -273,17 +274,16 @@ Latest local verification includes:
 
 | Area                           |                 Result |
 | ------------------------------ | ---------------------: |
-| Backend tests                  |             182 passed |
-| RAG evaluation                 |               58 cases |
-| Answer-quality evaluation      |               47 cases |
+| Backend tests                  |             201 passed |
+| RAG evaluation                 |               94 cases |
+| Answer-quality evaluation      |               88 cases |
 | Safety-route accuracy          |                    1.0 |
 | Urgent recall                  |                    1.0 |
 | Emotional-crisis recall        |                    1.0 |
-| NLP intent accuracy            |                 0.9828 |
-| NLP macro F1                   |                 0.9841 |
+| NLP intent accuracy            |                    1.0 |
+| NLP macro F1                   |                    1.0 |
 | Deterministic local comparison |        12 cases passed |
-| Ollama local comparison        |        12 cases passed |
-| Web tests                      |               5 passed |
+| Web tests                      |               9 passed |
 | Web build                      | Completed successfully |
 
 The evaluation suite checks deterministic regression behavior, not clinical correctness. The project still requires clinician/content review before any production use.
@@ -490,6 +490,8 @@ Do not commit real `.env` files, local databases, exports, logs, keys, or creden
 Phase 25A expands the source-governed development corpus and hardens answer quality. It adds 34 short `needs_review` / `placeholder_summary` chunks for common symptoms, medication-boundary questions, urgent red flags, postpartum, newborn, Visit Prep, UK pathway wording, and Bangladesh fallback context. It also improves routing for reduced movement variants, compound red flags, postpartum heavy bleeding, newborn fever, and antacid/dose requests.
 
 Phase 25B adds context-aware follow-up and answer-permission metadata. The backend now returns `needs_follow_up`, `follow_up_mode`, `missing_context`, `clarification_questions`, `answer_permission_level`, and a safe `context_summary`. Urgent routes still escalate first; follow-up questions are care-prep only. Generic quantity questions such as water intake or newborn sleep no longer trigger medication-boundary behavior unless medicine, antacid, dose, tablet, or supplement-use context is present.
+
+Phase 25D adds a premium guided answer-card UI using existing backend fields. It does not change medical logic, add external services, or make production claims.
 
 The default behavior remains deterministic. No vector database, paid/cloud LLM, public hosted demo, production medical claim, or clinical-readiness claim is added.
 

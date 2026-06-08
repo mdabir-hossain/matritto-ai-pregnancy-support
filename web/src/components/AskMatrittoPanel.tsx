@@ -3,11 +3,9 @@ import type { ChatResponse, PregnancyContext, VisitPrepResponse } from '../api/m
 import { askMatritto, explainSimply, prepareVisit, saveTimelineItem } from '../api/matrittoClient';
 import { ANCHOR_DEMO_QUESTION } from '../demoDefaults';
 import { ErrorMessage } from './ErrorMessage';
+import { GuidedAnswerCard } from './GuidedAnswerCard';
 import { LoadingState } from './LoadingState';
-import { ResultBlock } from './ResultBlock';
 import { SafetyNotice } from './SafetyNotice';
-import { SourceLabels } from './SourceLabels';
-import { StatusBadge } from './StatusBadge';
 
 type AskMatrittoPanelProps = {
   context: PregnancyContext;
@@ -149,146 +147,18 @@ export function AskMatrittoPanel({ context, onAnswerReady, onTimelineSaved, onVi
       <ErrorMessage message={error} />
       {result ? (
         <>
-          <ResultBlock title="Structured guidance">
-            <div className={`answer-card answer-card-${result.risk_level}`}>
-              <div className="answer-card-topline">
-                <StatusBadge
-                  label={`${result.risk_level} risk`}
-                  tone={result.safety_route === 'urgent' || result.safety_route === 'emotional_crisis' ? 'urgent' : result.safety_route === 'caution' ? 'caution' : 'neutral'}
-                />
-                <span>{result.user_stage} | {result.country}</span>
-              </div>
-              <h3>{result.title}</h3>
-              {result.warm_intro ? <p className="warm-intro">{result.warm_intro}</p> : null}
-              <div className="key-message-block" role="status" aria-live="polite">
-                <span>Key safety message</span>
-                <p className="key-message">{result.key_message}</p>
-              </div>
-              <div className="answer-meta-row" aria-label="Answer metadata">
-                <span>{result.safety_route}</span>
-                <span>{result.answer_style}</span>
-                {result.answer_permission_level ? <span>{result.answer_permission_level}</span> : null}
-                {result.follow_up_mode ? <span>{result.follow_up_mode}</span> : null}
-                <span>{result.generation_provider}{result.llm_fallback_used ? ' fallback' : ''}</span>
-              </div>
-            </div>
-            <div className="answer-priority-grid">
-              <SectionList title="What to do now" items={result.what_to_do_now.length ? result.what_to_do_now : result.sections.what_to_do_now} urgent={result.risk_level === 'red'} priority />
-              <SectionList title="What not to do" items={result.what_not_to_do.length ? result.what_not_to_do : result.sections.what_not_to_do} urgent={result.risk_level === 'red'} />
-              <SectionList title="Tell your care team" items={result.what_to_tell_care_team.length ? result.what_to_tell_care_team : result.sections.what_to_tell_care_team} />
-            </div>
-            <FollowUpQuestionsCard result={result} />
-            <div className="answer-section-grid answer-section-grid-secondary">
-              <SectionList title="When to get help" items={result.when_to_get_help.length ? result.when_to_get_help : result.sections.when_to_get_help} />
-              <SectionList title="Questions to ask" items={result.questions_to_ask.length ? result.questions_to_ask : result.sections.questions_for_doctor} />
-              <SectionList title="Why this matters" items={result.why_this_matters.length ? result.why_this_matters : result.sections.what_this_may_mean} />
-              <SectionList title="If safe today" items={result.self_care_if_safe.length ? result.self_care_if_safe : result.sections.self_care_if_safe} />
-            </div>
-            {result.practical_next_step ? <p className="next-step">{result.practical_next_step}</p> : null}
-            {result.timeline_suggestion || result.visit_prep_suggestion ? (
-              <div className="suggestion-pair">
-                {result.timeline_suggestion ? <p><strong>Timeline:</strong> {result.timeline_suggestion}</p> : null}
-                {result.visit_prep_suggestion ? <p><strong>Visit Prep:</strong> {result.visit_prep_suggestion}</p> : null}
-              </div>
-            ) : null}
-            <section className="simple-explainer" aria-label="Simple explanation">
-              <div className="simple-heading">
-                <div>
-                  <h4>Explain Simply</h4>
-                  <span>Same safety guidance, simpler words.</span>
-                </div>
-                <button
-                  type="button"
-                  className="button-secondary button-simple"
-                  onClick={handleExplainSimply}
-                  disabled={Boolean(actionLoading)}
-                  aria-label="Explain this answer in simpler words"
-                >
-                  {actionLoading === 'simple' ? 'Explaining...' : 'Explain Simply'}
-                </button>
-              </div>
-              {simpleExplanation ? (
-                <p>{simpleExplanation}</p>
-              ) : (
-                <p className="simple-placeholder">Use this when the user needs shorter sentences without changing the urgent advice.</p>
-              )}
-            </section>
-            <div className="action-row action-row-priority" aria-label="Answer actions">
-              <button type="button" onClick={handleSaveToTimeline} disabled={Boolean(actionLoading)}>
-                {actionLoading === 'timeline' ? 'Saving...' : 'Save concern to journey notes'}
-              </button>
-              <button type="button" onClick={handleAddToVisitPrep} disabled={Boolean(actionLoading)}>
-                {actionLoading === 'visit-prep' ? 'Preparing...' : 'Prepare care-team notes'}
-              </button>
-              <a className="button-link" href="#sources">View sources</a>
-            </div>
-            {actionMessage ? <p className="success-message" aria-live="polite">{actionMessage}</p> : null}
-            <div className="answer-limits">
-              <p>{result.safety_note}</p>
-              <p>{result.limitation_note}</p>
-            </div>
-          </ResultBlock>
+          <GuidedAnswerCard
+            result={result}
+            simpleExplanation={simpleExplanation}
+            actionMessage={actionMessage}
+            actionLoading={actionLoading}
+            onExplainSimply={handleExplainSimply}
+            onSaveToTimeline={handleSaveToTimeline}
+            onAddToVisitPrep={handleAddToVisitPrep}
+          />
           <SafetyNotice route={result.safety_route} />
-          <div id="sources">
-            <SourceLabels sources={result.sources} />
-          </div>
         </>
       ) : null}
-    </section>
-  );
-}
-
-function FollowUpQuestionsCard({ result }: { result: ChatResponse }) {
-  const questions = result.clarification_questions?.length
-    ? result.clarification_questions
-    : result.needs_follow_up
-      ? result.follow_up_questions.length ? result.follow_up_questions : result.sections.follow_up_questions
-      : [];
-  if (!questions.length) {
-    return null;
-  }
-  const chips = ['Pregnant', 'After birth', 'Newborn/baby', 'Not sure', 'Mild', 'Moderate', 'Severe', "I don't know"];
-  return (
-    <section className="follow-up-card" aria-labelledby="follow-up-title">
-      <div>
-        <span>{result.follow_up_mode ?? 'answer_then_ask'}</span>
-        <h4 id="follow-up-title">Help Matritto guide you better</h4>
-      </div>
-      <ol>
-        {questions.map((question) => <li key={question}>{question}</li>)}
-      </ol>
-      <div className="follow-up-chip-row" aria-label="Suggested clarification choices">
-        {chips.map((chip) => <span key={chip}>{chip}</span>)}
-      </div>
-    </section>
-  );
-}
-
-function SectionList({
-  title,
-  items,
-  urgent = false,
-  priority = false
-}: {
-  title: string;
-  items: string[];
-  urgent?: boolean;
-  priority?: boolean;
-}) {
-  if (!items.length) {
-    return null;
-  }
-  const className = [
-    'answer-section',
-    urgent ? 'answer-section-urgent' : '',
-    priority ? 'answer-section-priority' : ''
-  ].filter(Boolean).join(' ');
-  return (
-    <section className={className}>
-      <h4>{title}</h4>
-      <ul>
-        {items.map((item) => <li key={item}>{item}</li>)}
-      </ul>
     </section>
   );
 }

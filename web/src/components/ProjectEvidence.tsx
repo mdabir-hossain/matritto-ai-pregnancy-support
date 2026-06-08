@@ -1,11 +1,11 @@
 const evidenceItems = [
-  ['Backend tests', '175 passing regression tests'],
-  ['RAG eval', '58 deterministic retrieval cases'],
-  ['Answer eval', '47 structured safety cases'],
+  ['Backend tests', '201 passing regression tests'],
+  ['RAG eval', '94 deterministic retrieval cases'],
+  ['Answer eval', '88 structured safety cases'],
   ['NLP eval', 'Safety-route accuracy 1.0'],
   ['Runtime', 'No external LLM by default'],
-  ['DevOps', 'Docker and PostgreSQL smoke checks'],
-  ['CI', 'Backend, eval, web, and image checks'],
+  ['Guided UI', 'Reusable answer-card components'],
+  ['Web tests', 'Guided card smoke coverage'],
   ['Boundary', 'Educational-support prototype only']
 ];
 

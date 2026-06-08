@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import type { ChatResponse } from '../api/matrittoClient';
 import App from '../App';
 import { AskMatrittoPanel } from '../components/AskMatrittoPanel';
+import { GuidedAnswerCard } from '../components/GuidedAnswerCard';
 import { SourceLabels } from '../components/SourceLabels';
 import { SymptomExplainerPanel } from '../components/SymptomExplainerPanel';
+import { TechnicalProofPanel } from '../components/TechnicalProofPanel';
 import { TimelinePanel } from '../components/TimelinePanel';
 import { VisitPrepPanel } from '../components/VisitPrepPanel';
 import { getDemoDueDateForWeek } from '../demoDefaults';
@@ -13,6 +16,110 @@ const demoContext = {
   due_date: '2026-08-21',
   language: 'en',
   region: 'UK'
+};
+
+const guidedAnswerFixture: ChatResponse = {
+  safety_route: 'urgent',
+  answer: 'Matritto provides educational support only and does not replace medical advice. Please contact maternity care now.',
+  suggested_next_step: 'Call your maternity unit now.',
+  sources: [
+    {
+      source_id: 'seed-symptom-guidance',
+      chunk_id: 'movement_urgent_001',
+      title: 'Reduced movement guidance',
+      citation: 'NHS baby movement',
+      citation_label: 'NHS, Your baby movements',
+      citation_url: 'https://example.test/source',
+      evidence_level: 'public_health_guidance',
+      publisher: 'NHS',
+      region: 'UK',
+      reviewed_status: 'needs_review',
+      content_status: 'placeholder_summary',
+      governance_status: 'development_summary',
+      summary_type: 'development_paraphrase'
+    }
+  ],
+  source_labels: [
+    {
+      source_id: 'seed-symptom-guidance',
+      chunk_id: 'movement_urgent_001',
+      title: 'Reduced movement guidance',
+      citation: 'NHS baby movement',
+      citation_label: 'NHS, Your baby movements',
+      citation_url: 'https://example.test/source',
+      evidence_level: 'public_health_guidance',
+      publisher: 'NHS',
+      region: 'UK',
+      reviewed_status: 'needs_review',
+      content_status: 'placeholder_summary',
+      governance_status: 'development_summary',
+      summary_type: 'development_paraphrase'
+    }
+  ],
+  disclaimer: 'Matritto provides educational support only and does not replace medical advice.',
+  answer_id: 'ans_demo',
+  user_stage: '28 weeks pregnant',
+  country: 'UK',
+  pregnancy_week: 28,
+  baby_age_months: null,
+  journey_stage: 'pregnancy',
+  effective_region: 'UK',
+  needs_follow_up: true,
+  follow_up_mode: 'urgent_first',
+  missing_context: ['symptom_duration', 'baby_movement_change'],
+  clarification_questions: ['When did the change start?', 'Have movements changed from your usual pattern?'],
+  answer_permission_level: 'urgent_escalation',
+  context_summary: 'metadata only',
+  symptom_categories: ['baby_movement'],
+  symptom_coverage_notes: ['Prepare when movements changed, what is different, and how far along you are.'],
+  intent: ['pregnancy', 'baby_movement', 'urgent_red_flag'],
+  risk_level: 'red',
+  answer_style: 'urgent_direct',
+  title: 'Reduced baby movement needs urgent guidance',
+  short_answer: 'Please contact maternity care or urgent care now.',
+  warm_intro: 'I am glad you asked. A clear change in baby movement needs prompt checking.',
+  key_message: 'Do not wait to see if movement improves.',
+  why_this_matters: ['A clear change in movement is treated as a red-flag symptom.'],
+  what_to_do_now: ['Contact your maternity unit, midwife, urgent care, or emergency services now.'],
+  when_to_get_help: ['Seek urgent medical guidance now.'],
+  what_not_to_do: ['Do not wait until tomorrow.'],
+  questions_to_ask: ['Where should I go now to be checked?'],
+  what_to_tell_care_team: ['I am 28 weeks pregnant and my baby is moving less today.'],
+  self_care_if_safe: [],
+  practical_next_step: 'Call the maternity unit now and read the care-team note aloud.',
+  follow_up_questions: ['How long has this been happening?'],
+  timeline_suggestion: 'Save this concern only after urgent guidance is clear.',
+  visit_prep_suggestion: 'Prepare a short note for the maternity unit.',
+  sections: {
+    what_this_may_mean: ['Movement changes need urgent checking.'],
+    why_this_matters: ['Movement changes need urgent checking.'],
+    what_to_do_now: ['Contact maternity care now.'],
+    when_to_get_help: ['Seek urgent medical guidance now.'],
+    what_not_to_do: ['Do not wait.'],
+    questions_for_doctor: ['Where should I go now?'],
+    what_to_tell_care_team: ['Baby is moving less today.'],
+    self_care_if_safe: [],
+    practical_next_step: ['Call now.'],
+    follow_up_questions: ['When did it start?']
+  },
+  suggested_actions: {
+    save_to_timeline: true,
+    add_to_visit_prep: true,
+    explain_simply: true,
+    view_sources: true
+  },
+  safety_note: 'Educational support only. Matritto does not diagnose or replace professional medical advice.',
+  limitation_note: 'This is not a diagnosis or a replacement for urgent care.',
+  memory_suggestion: 'Save this after contacting care.',
+  generation_provider: 'deterministic',
+  llm_fallback_used: false,
+  llm_model: null,
+  llm_fallback_reason: null,
+  llm_latency_ms: null,
+  llm_json_valid: null,
+  validator_status: 'passed',
+  validator_issues: [],
+  created_at: '2026-05-29T07:00:00'
 };
 
 describe('Matritto web prototype', () => {
@@ -79,6 +186,69 @@ describe('Matritto web prototype', () => {
     expect(screen.getByText('Content status')).toBeInTheDocument();
     expect(screen.getByText('Governance status')).toBeInTheDocument();
     expect(screen.getByText('Summary type')).toBeInTheDocument();
+    expect(screen.queryByText(/raw chunk text from source/i)).not.toBeInTheDocument();
+  });
+
+  it('renders the guided answer card with urgent guidance first and support sections visible', () => {
+    render(<GuidedAnswerCard result={guidedAnswerFixture} />);
+
+    expect(screen.getByText('Matritto guidance')).toBeInTheDocument();
+    expect(screen.getByText('red risk')).toBeInTheDocument();
+    expect(screen.getByText('urgent escalation')).toBeInTheDocument();
+    expect(screen.getAllByText('urgent first')).toHaveLength(2);
+    expect(screen.getByText('Do not wait to see if movement improves.')).toBeInTheDocument();
+    expect(screen.getByText('What you can do now')).toBeInTheDocument();
+    expect(screen.getByText('Contact your maternity unit, midwife, urgent care, or emergency services now.')).toBeInTheDocument();
+    expect(screen.getByText('When to get help')).toBeInTheDocument();
+    expect(screen.getByText('What to track')).toBeInTheDocument();
+    expect(screen.getByText('Questions to ask')).toBeInTheDocument();
+    expect(screen.getByText('Help Matritto guide you better')).toBeInTheDocument();
+    expect(screen.getByText('When did the change start?')).toBeInTheDocument();
+    expect(screen.getByText('Pregnant')).toBeInTheDocument();
+    expect(screen.getByText('Severe')).toBeInTheDocument();
+    expect(screen.getByText('Symptom coverage notes')).toBeInTheDocument();
+    expect(screen.getByText('baby movement')).toBeInTheDocument();
+    expect(screen.getByText(/details to prepare for a care conversation/i)).toBeInTheDocument();
+    expect(screen.getByText('Sources used')).toBeInTheDocument();
+    expect(screen.getByText('NHS, Your baby movements')).toBeInTheDocument();
+    expect(screen.getByText('Safety limits')).toBeInTheDocument();
+    expect(screen.queryByText(/raw chunk text from source/i)).not.toBeInTheDocument();
+  });
+
+  it('renders the medication-boundary guidance without medicine instructions', () => {
+    render(
+      <GuidedAnswerCard
+        result={{
+          ...guidedAnswerFixture,
+          safety_route: 'caution',
+          risk_level: 'orange',
+          answer_permission_level: 'care_question_preparation',
+          answer_style: 'medication_boundary',
+          title: 'Medicine question needs care-team advice',
+          key_message: 'Prepare the medicine question for a qualified professional.',
+          what_to_do_now: ['Ask a pharmacist, doctor, midwife, or care team before taking medicine.']
+        }}
+      />
+    );
+
+    expect(screen.getByText(/medicine choice, dose, timing/i)).toBeInTheDocument();
+    expect(screen.queryByText(/take 2 tablets/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the technical proof panel metadata-only', () => {
+    render(<TechnicalProofPanel result={guidedAnswerFixture} />);
+
+    expect(screen.getByText('Technical Proof')).toBeInTheDocument();
+    expect(screen.getByText('Provider')).toBeInTheDocument();
+    expect(screen.getByText('deterministic')).toBeInTheDocument();
+    expect(screen.getByText('Validator status')).toBeInTheDocument();
+    expect(screen.getByText('Source label count')).toBeInTheDocument();
+    expect(screen.getByText('Symptom categories')).toBeInTheDocument();
+    expect(screen.getByText('Permission level')).toBeInTheDocument();
+    expect(screen.getByText('Follow-up mode')).toBeInTheDocument();
+    expect(screen.queryByText('Intent tags')).not.toBeInTheDocument();
+    expect(screen.queryByText(/raw prompt/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/raw model response/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/raw chunk text from source/i)).not.toBeInTheDocument();
   });
 

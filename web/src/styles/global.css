@@ -1687,3 +1687,283 @@ textarea {
     width: 100%;
   }
 }
+
+/* Phase 25D guided answer experience */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.guided-answer-card {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  border: 1px solid #d8c7ba;
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 16px;
+  box-shadow: 0 18px 48px rgba(54, 43, 37, 0.09);
+}
+
+.guided-answer-card-red,
+.guided-answer-card-crisis {
+  border-color: #e7bbb3;
+  background: #fff8f5;
+}
+
+.guidance-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border-left: 6px solid #1f5a5d;
+  border-radius: 8px;
+  background: #fffaf3;
+  padding: 16px;
+}
+
+.guidance-header-red,
+.guidance-header-crisis {
+  border-left-color: #a44945;
+  background: #fff3f0;
+}
+
+.guidance-header-orange {
+  border-left-color: #b46f25;
+  background: #fff8ea;
+}
+
+.guided-kicker,
+.guided-section-label {
+  margin: 0 0 6px;
+  color: #8d4561;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.guidance-header h3 {
+  margin: 0;
+  color: #2d2132;
+  font-size: clamp(1.3rem, 2.3vw, 1.85rem);
+  line-height: 1.15;
+}
+
+.guidance-context-row,
+.guidance-badge-stack,
+.symptom-coverage-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guidance-context-row {
+  margin-top: 10px;
+}
+
+.guidance-context-row span,
+.guidance-badge-stack span,
+.risk-badge,
+.symptom-coverage-chips span {
+  border: 1px solid #e4d8cf;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #4f4448;
+  font-size: 0.8rem;
+  font-weight: 850;
+  padding: 0.26rem 0.6rem;
+  text-transform: capitalize;
+}
+
+.guidance-badge-stack {
+  justify-content: flex-end;
+  max-width: 360px;
+}
+
+.risk-badge {
+  border-color: #b8d1ca !important;
+  background: #e8f1ed !important;
+  color: #1f5a5d !important;
+}
+
+.risk-badge-orange {
+  border-color: #ebcf9f !important;
+  background: #fff2d3 !important;
+  color: #744f12 !important;
+}
+
+.risk-badge-red,
+.risk-badge-crisis {
+  border-color: #efc9c1 !important;
+  background: #fbe0dc !important;
+  color: #82322f !important;
+}
+
+.guided-answer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 12px;
+}
+
+.answer-section-card {
+  border: 1px solid #e5d8cf;
+  border-radius: 8px;
+  background: #fffdf8;
+  padding: 14px;
+}
+
+.answer-section-card h4 {
+  margin: 10px 0 4px;
+  color: #2d2132;
+}
+
+.answer-section-card p {
+  margin: 0;
+}
+
+.answer-section-card ul,
+.answer-section-card ol {
+  margin-top: 8px;
+}
+
+.answer-section-card-urgent {
+  border-color: #efc9c1;
+  background: #fff3f0;
+}
+
+.answer-section-card-urgent li,
+.answer-section-card-urgent .simple-answer,
+.answer-section-card-urgent .key-message {
+  font-weight: 850;
+}
+
+.simple-answer-card {
+  border-color: #d7c3d2;
+  background: #fbf7fb;
+}
+
+.simple-answer {
+  color: #2d2132;
+  font-size: 1.08rem;
+  font-weight: 850;
+}
+
+.action-now-card {
+  border-left: 5px solid #1f5a5d;
+}
+
+.guided-answer-card-red .action-now-card,
+.guided-answer-card-crisis .action-now-card {
+  border-left-color: #a44945;
+}
+
+.guided-next-step {
+  margin-top: 10px !important;
+  border-left: 4px solid #1f5a5d;
+  border-radius: 6px;
+  background: #edf6f3;
+  color: #1c4d50;
+  font-weight: 850;
+  padding: 9px 11px;
+}
+
+.what-not-to-do {
+  margin-top: 12px;
+  border-top: 1px solid #eaded6;
+  padding-top: 10px;
+}
+
+.follow-up-card {
+  margin: 0;
+}
+
+.missing-context-line,
+.coverage-note {
+  margin-top: 8px !important;
+  color: #5d5255;
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.symptom-coverage-card {
+  border-left: 5px solid #6d426f;
+  background: #fbf7fb;
+}
+
+.symptom-coverage-card h4 {
+  margin-top: 0;
+}
+
+.symptom-coverage-chips {
+  margin: 8px 0;
+}
+
+.symptom-coverage-chips span {
+  border-color: #d6c0d5;
+  background: #fffdf8;
+  color: #5b315d;
+}
+
+.safety-and-limitations-card {
+  display: grid;
+  gap: 8px;
+  color: #5d5255;
+}
+
+.medication-boundary-card {
+  border: 1px solid #ebcf9f;
+  border-left: 5px solid #b46f25;
+  border-radius: 8px;
+  background: #fff8ea;
+  color: #51370b;
+  font-weight: 850;
+  padding: 10px 12px;
+}
+
+.guided-sources {
+  border-top: 1px solid #e8ddd5;
+  padding-top: 12px;
+}
+
+.guided-sources .source-list {
+  margin-top: 8px;
+}
+
+.technical-proof-grid,
+.proof-metrics {
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .guidance-header,
+  .guided-answer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .guidance-badge-stack {
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .guided-answer-card {
+    padding: 12px;
+  }
+
+  .guidance-header {
+    padding: 14px;
+  }
+
+  .guidance-badge-stack,
+  .guidance-context-row,
+  .symptom-coverage-chips {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
