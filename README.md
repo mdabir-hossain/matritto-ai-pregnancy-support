@@ -1,4 +1,5 @@
 # Matritto — Safety-Aware AI + RAG Pregnancy Companion
+[![CI](https://github.com/mdabir-hossain/matritto-ai-pregnancy-support/actions/workflows/ci.yml/badge.svg)](https://github.com/mdabir-hossain/matritto-ai-pregnancy-support/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 Matritto is a local **AI + RAG + NLP pregnancy companion prototype** built to demonstrate how safety-aware AI systems can support educational maternal-health guidance, journey-aware support, and appointment preparation.
 
